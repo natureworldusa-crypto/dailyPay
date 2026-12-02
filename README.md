@@ -68,11 +68,12 @@ git push -u origin main
 
 The repository includes a ready-to-use Google Apps Script backend (`google-apps-script/Code.gs`) that handles upserting (inserting new dates or updating existing rows).
 
-### 1. Create a Google Sheet
-- Open [Google Sheets](https://sheets.new) and create a new blank spreadsheet (e.g. name it `DailyPay Tracker`).
+### 1. Create or Open Your Google Sheet
+- Open [Google Sheets](https://sheets.new) to create a new blank spreadsheet (e.g. name it `DailyPay Tracker`), or open your existing `DailyPay Tracker` spreadsheet.
 
-### 2. Open Google Apps Script
+### 2. Open Google Apps Script from Inside the Spreadsheet
 - In the top menu of your Google Sheet, click **Extensions** > **Apps Script**.
+- **Important:** Always create/open the script from **inside your Google Sheet** via **Extensions > Apps Script** (do **not** create a standalone project directly at `script.google.com`). Because `Code.gs` uses `SpreadsheetApp.getActiveSpreadsheet()`, a standalone script has no bound spreadsheet and will fail with `TypeError: Cannot read properties of null (reading 'getSheetByName')`.
 
 ### 3. Paste the Script Code
 - Delete any template code in the editor (`function myFunction() {}`).
