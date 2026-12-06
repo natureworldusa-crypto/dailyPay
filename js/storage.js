@@ -10,6 +10,16 @@
 const STORAGE_KEY = "dailyPay_records";
 const SETTINGS_KEY = "dailyPay_settings";
 
+const DEFAULT_SETTINGS = {
+  googleClientId: "",
+  googleApiKey: "",
+  spreadsheetId: "",
+  spreadsheetName: "",
+  payPeriodAnchorDate: "2026-11-09", // Anchor date for 2-week bi-weekly cycles
+  darkMode: false,
+  autoSync: true
+};
+
 class DataStore {
   constructor() {
     this.records = this.loadRecords();
@@ -50,17 +60,12 @@ class DataStore {
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
       if (raw) {
-        return JSON.parse(raw);
+        return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
       }
     } catch (e) {
       console.error("Failed to load settings", e);
     }
-    return {
-      googleSheetUrl: "",
-      payPeriodAnchorDate: "2026-11-09", // Anchor date for 2-week bi-weekly cycles
-      darkMode: false,
-      autoSync: true
-    };
+    return { ...DEFAULT_SETTINGS };
   }
 
   saveSettings(newSettings) {

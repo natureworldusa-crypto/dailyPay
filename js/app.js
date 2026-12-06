@@ -11,6 +11,8 @@ class DailyPayApp {
   constructor() {
     this.activeTab = "tracker";
     this.isManualHoursOverride = false;
+    this.realtimeListenersBound = false;
+    this.realtimeTimer = null;
   }
 
   init() {
@@ -22,15 +24,38 @@ class DailyPayApp {
     this.renderAllViews();
     this.checkUpsertStatus();
 
-    // Initialize Google Sheet live connection & start real-time sync
+    // Gate app access and Google Sheet sync behind Google Sign-In
+    if (window.authManager) {
+      window.authManager.init();
+    }
+  }
+
+  /**
+   * Called after Google OAuth sign-in & existing sheet link succeed
+   */
+  onAuthenticated() {
+    this.loadSettingsIntoUI();
     if (window.sheetsClient.isConnected()) {
       window.sheetsClient.updateStatusBadge("synced");
       this.syncRealtime();
     } else {
       window.sheetsClient.updateStatusBadge("local");
     }
-
+    this.renderAllViews();
+    this.checkUpsertStatus();
     this.startRealtimeSync();
+  }
+
+  /**
+   * Called when user signs out or session is cleared
+   */
+  onLoggedOut() {
+    this.stopRealtimeSync();
+    const settingsModal = document.getElementById("settingsModal");
+    if (settingsModal) settingsModal.classList.add("hidden");
+    this.renderAllViews();
+    this.checkUpsertStatus();
+    window.sheetsClient.updateStatusBadge("local");
   }
 
   /**
@@ -323,7 +348,7 @@ class DailyPayApp {
           this.showToast(`❌ Google Sheet Error: ${sheetRes.message}`, "error");
 
           if (errorBanner && errorText) {
-            errorText.innerHTML = `<strong>Data was NOT saved to Google Sheet!</strong><br><span class="text-rose-200">${sheetRes.message}</span><br><span class="text-slate-400 mt-1 block">Your entered hours remain in the form. Please check your internet connection or verify Apps Script deployment permissions (Who has access: Anyone).</span>`;
+            errorText.innerHTML = `<strong>Data was NOT saved to Google Sheet!</strong><br><span class="text-rose-200">${sheetRes.message}</span><br><span class="text-slate-400 mt-1 block">Your entered hours remain in the form. Please check your internet connection or verify you are signed in with your Google account.</span>`;
             errorBanner.classList.remove("hidden");
             errorBanner.scrollIntoView({ behavior: "smooth", block: "center" });
           }
@@ -373,7 +398,7 @@ class DailyPayApp {
   async pullFromSheet(silent = false) {
     if (!window.sheetsClient.isConnected()) {
       if (!silent) {
-        this.showToast("Google Sheet URL not configured. Click ⚙️ Settings first.", "warning");
+        this.showToast("Google Sheet not linked or session expired. Open ⚙️ Settings to link your sheet.", "warning");
         const modal = document.getElementById("settingsModal");
         if (modal) modal.classList.remove("hidden");
       }
@@ -419,7 +444,7 @@ class DailyPayApp {
    */
   async pushToSheet() {
     if (!window.sheetsClient.isConnected()) {
-      this.showToast("Google Sheet URL not configured. Click ⚙️ Settings first.", "warning");
+      this.showToast("Google Sheet not linked or session expired. Open ⚙️ Settings to link your sheet.", "warning");
       const modal = document.getElementById("settingsModal");
       if (modal) modal.classList.remove("hidden");
       return;
@@ -449,28 +474,40 @@ class DailyPayApp {
    * Continuous Real-Time Synchronization with Google Sheet Database
    */
   startRealtimeSync() {
-    // 1. Instant sync when returning to tab (e.g. after editing/deleting in Google Sheets)
-    window.addEventListener("focus", () => {
-      this.syncRealtime();
-    });
+    if (!this.realtimeListenersBound) {
+      this.realtimeListenersBound = true;
 
-    // 2. Instant sync on visibility change
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") {
+      // 1. Instant sync when returning to tab (e.g. after editing in Google Sheets)
+      window.addEventListener("focus", () => {
         this.syncRealtime();
-      }
-    });
+      });
 
-    // 3. Continuous 5-second polling interval for live real-time metrics
-    if (this.realtimeTimer) clearInterval(this.realtimeTimer);
+      // 2. Instant sync on visibility change
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          this.syncRealtime();
+        }
+      });
+    }
+
+    // 3. Continuous 10-second polling interval within Google Sheets API read quotas
+    this.stopRealtimeSync();
     this.realtimeTimer = setInterval(() => {
       if (document.visibilityState === "visible") {
         this.syncRealtime();
       }
-    }, 5000);
+    }, 10000);
+  }
+
+  stopRealtimeSync() {
+    if (this.realtimeTimer) {
+      clearInterval(this.realtimeTimer);
+      this.realtimeTimer = null;
+    }
   }
 
   async syncRealtime() {
+    if (!window.authManager || !window.authManager.isAuthenticated()) return;
     if (!window.sheetsClient || !window.sheetsClient.isConnected()) return;
     if (window.sheetsClient.isSyncing) return;
 
@@ -666,6 +703,7 @@ class DailyPayApp {
     const settingsModal = document.getElementById("settingsModal");
     const saveSettingsBtn = document.getElementById("saveSettingsBtn");
     const testSheetBtn = document.getElementById("testSheetConnectionBtn");
+    const changeSheetBtn = document.getElementById("changeLinkedSheetBtn");
     const syncNowBtn = document.getElementById("syncNowBtn");
     const bulkPushBtn = document.getElementById("bulkPushBtn");
 
@@ -699,15 +737,24 @@ class DailyPayApp {
       });
     }
 
+    // Select / change existing Google Sheet via Google Picker
+    if (changeSheetBtn) {
+      changeSheetBtn.addEventListener("click", () => {
+        if (window.authManager) {
+          window.authManager.openSheetPicker(() => {
+            this.loadSettingsIntoUI();
+          });
+        }
+      });
+    }
+
     // Test Google Sheet connection
     if (testSheetBtn) {
       testSheetBtn.addEventListener("click", async () => {
-        const urlInput = document.getElementById("settingsGoogleSheetUrl");
-        const url = urlInput ? urlInput.value.trim() : "";
         testSheetBtn.disabled = true;
         testSheetBtn.textContent = "Testing...";
 
-        const result = await window.sheetsClient.testConnection(url);
+        const result = await window.sheetsClient.testConnection();
         testSheetBtn.disabled = false;
         testSheetBtn.textContent = "Test Connection";
 
@@ -718,11 +765,10 @@ class DailyPayApp {
           feedback.textContent = result.message;
         }
 
-        // Auto-save on successful test so user doesn't lose connection!
-        if (result.success && url) {
-          window.dataStore.saveSettings({ googleSheetUrl: url });
+        if (result.success) {
           window.sheetsClient.updateStatusBadge("synced");
-          this.showToast("Google Sheet connected & saved!", "success");
+          this.loadSettingsIntoUI();
+          this.showToast("Google Sheet connected!", "success");
           this.pullFromSheet();
         }
       });
@@ -731,7 +777,8 @@ class DailyPayApp {
     // Save Settings
     if (saveSettingsBtn) {
       saveSettingsBtn.addEventListener("click", () => {
-        const url = document.getElementById("settingsGoogleSheetUrl")?.value.trim() || "";
+        const clientId = document.getElementById("settingsGoogleClientId")?.value.trim() || "";
+        const apiKey = document.getElementById("settingsGoogleApiKey")?.value.trim() || "";
         const anchorDate = document.getElementById("settingsAnchorDate")?.value || "2026-11-09";
         const autoSync = document.getElementById("settingsAutoSync")?.checked ?? true;
         const columbusTaxRate = Number(document.getElementById("settingsColumbusTaxRate")?.value) / 100 || 0.025;
@@ -739,10 +786,17 @@ class DailyPayApp {
         const isFicaExempt = document.getElementById("settingsFicaExempt")?.checked || false;
 
         window.dataStore.saveSettings({
-          googleSheetUrl: url,
+          googleClientId: clientId,
+          googleApiKey: apiKey,
           payPeriodAnchorDate: anchorDate,
           autoSync: autoSync
         });
+
+        if (window.authManager) {
+          window.authManager.initializedClientId = null;
+          window.authManager.tokenClient = null;
+          window.authManager.syncSetupInputsFromSettings();
+        }
 
         window.taxEngine.saveConfig({
           hourlyRate: hourlyRate,
@@ -805,14 +859,22 @@ class DailyPayApp {
     const settings = window.dataStore.settings;
     const taxConfig = window.taxEngine.config;
 
-    const urlInput = document.getElementById("settingsGoogleSheetUrl");
+    const sheetNameEl = document.getElementById("settingsLinkedSheetName");
+    const clientIdInput = document.getElementById("settingsGoogleClientId");
+    const apiKeyInput = document.getElementById("settingsGoogleApiKey");
     const anchorInput = document.getElementById("settingsAnchorDate");
     const autoSyncInput = document.getElementById("settingsAutoSync");
     const columbusRateInput = document.getElementById("settingsColumbusTaxRate");
     const hourlyRateInput = document.getElementById("settingsHourlyRate");
     const ficaExemptInput = document.getElementById("settingsFicaExempt");
 
-    if (urlInput) urlInput.value = settings.googleSheetUrl || "";
+    if (sheetNameEl) {
+      sheetNameEl.textContent = settings.spreadsheetId
+        ? `${settings.spreadsheetName || "Linked Sheet"} (${settings.spreadsheetId.slice(0, 8)}...)`
+        : "No Google Sheet selected yet";
+    }
+    if (clientIdInput) clientIdInput.value = settings.googleClientId || "";
+    if (apiKeyInput) apiKeyInput.value = settings.googleApiKey || "";
     if (anchorInput) anchorInput.value = settings.payPeriodAnchorDate || "2026-11-09";
     if (autoSyncInput) autoSyncInput.checked = settings.autoSync ?? true;
     if (columbusRateInput) columbusRateInput.value = (taxConfig.columbusCityTaxRate * 100).toFixed(2);

@@ -32,10 +32,10 @@ A modern, responsive web application hosted directly on **GitHub Pages** to log 
    - **Monthly Summaries**: Calendar month view aggregating total hours, gross income, tax withholdings, and net pay.
    - **Visual Charts (Chart.js)**: Daily Gross vs. Net trend, Columbus tax breakdown doughnut chart, and hours worked timeline.
 
-5. **☁️ Google Sheets Auto-Sync & Local Persistence**:
-   - Works immediately offline via browser storage (`localStorage`).
-   - Syncs automatically to Google Sheets using a lightweight Google Apps Script Web App.
-   - Provides connection testing, manual pull, and bulk push tools.
+5. **☁️ Private Google Sign-In & Direct Sheets Sync**:
+   - Secured behind **Sign in with Google** (Google OAuth2 with minimal `drive.file` access to your selected sheet only).
+   - Syncs directly with your existing Google Sheet via Google Sheets API v4 (no Apps Script URL or public webhook needed).
+   - Zero personal data, sheet IDs, or secrets are stored in the GitHub repository.
 
 ---
 
@@ -64,44 +64,39 @@ git push -u origin main
 
 ---
 
-## 📑 How to Connect Google Sheets (Step-by-Step)
+## 🔒 How to Set Up Google Sign-In & Connect Your Existing Google Sheet
 
-The repository includes a ready-to-use Google Apps Script backend (`google-apps-script/Code.gs`) that handles upserting (inserting new dates or updating existing rows).
+DailyPay talks directly to **Google Sheets** using your own Google account login—nothing sensitive is stored in GitHub, and no public Apps Script link is needed.
 
-### 1. Create or Open Your Google Sheet
-- Open [Google Sheets](https://sheets.new) to create a new blank spreadsheet (e.g. name it `DailyPay Tracker`), or open your existing `DailyPay Tracker` spreadsheet.
+### 1. Create Your Google Cloud Project (One-Time Setup)
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create a new project (e.g., `DailyPay`).
+2. Go to **APIs & Services > Library** and enable these 3 APIs:
+   - **Google Sheets API**
+   - **Google Drive API**
+   - **Google Picker API**
 
-### 2. Open Google Apps Script from Inside the Spreadsheet
-- In the top menu of your Google Sheet, click **Extensions** > **Apps Script**.
-- **Important:** Always create/open the script from **inside your Google Sheet** via **Extensions > Apps Script** (do **not** create a standalone project directly at `script.google.com`). Because `Code.gs` uses `SpreadsheetApp.getActiveSpreadsheet()`, a standalone script has no bound spreadsheet and will fail with `TypeError: Cannot read properties of null (reading 'getSheetByName')`.
+### 2. Lock Access to Your Google Account Only (OAuth Consent Screen)
+1. Go to **APIs & Services > OAuth consent screen**.
+2. Choose **External**, fill in App Name (`DailyPay`) and your email, and save.
+3. Under **Audience / Publishing status**, keep it in **Testing** mode.
+4. Under **Test users**, add **ONLY your own Gmail address**. *(This ensures Google blocks every other Google account from signing in.)*
 
-### 3. Paste the Script Code
-- Delete any template code in the editor (`function myFunction() {}`).
-- Open [google-apps-script/Code.gs](file:///D:/projects/antigravity/dailyPay/dailyPay/google-apps-script/Code.gs) in this repository, copy the entire file contents, and paste it into the Apps Script editor.
-- Click the **Save** icon (diskette) or press `Ctrl + S`.
+### 3. Create Your Client ID & API Key
+1. Go to **APIs & Services > Credentials > + Create Credentials > OAuth client ID**:
+   - Application type: **Web application**
+   - **Authorized JavaScript origins**: add `https://natureworldusa-crypto.github.io` (and `http://localhost:8080` if testing locally)
+   - Copy the **Client ID** (`...apps.googleusercontent.com`).
+2. Go to **Credentials > + Create Credentials > API key**:
+   - Click **Edit API key**, restrict it by **HTTP referrers** to `https://natureworldusa-crypto.github.io/*` (and `http://localhost:8080/*` if testing locally), and restrict APIs to **Google Picker API**.
+   - Copy the **API Key**.
 
-### 4. Deploy as a Web App
-1. Click the blue **Deploy** button (top right) > **New deployment**.
-2. Click the gear icon next to "Select type" and choose **Web app**.
-3. Configure the fields:
-   - **Description**: `DailyPay API`
-   - **Execute as**: `Me (your_email@gmail.com)`
-   - **Who has access**: `Anyone` *(Crucial: allows your GitHub webpage to send data to your sheet)*
-4. Click **Deploy**.
-5. Google will ask you to authorize access:
-   - Click **Authorize access**
-   - Select your Google account
-   - If you see "Google hasn't verified this app", click **Advanced** > **Go to Untitled project (unsafe)**
-   - Click **Allow**
-6. Copy the generated **Web App URL** (it looks like: `https://script.google.com/macros/s/.../exec`).
+### 4. Sign In & Pick Your Existing Google Sheet
+1. Open your DailyPay webpage.
+2. Paste your **Google OAuth Client ID** and **API Key** into the **First-Time Browser Setup** box and click **Save Google Setup** *(saved only in your browser, never on GitHub)*.
+3. Click **Sign in with Google** and log in with your Gmail.
+4. Click **Select Existing Google Sheet** and pick your existing `DailyPay Tracker` sheet. DailyPay automatically ensures the `WorkHours` tab and columns exist and syncs your shifts!
 
-### 5. Connect the Web App
-1. Open your DailyPay webpage (or GitHub Pages link).
-2. Click the **⚙️ Settings** icon in the top right.
-3. Paste the URL into **Google Apps Script Web App URL**.
-4. Click **Test Connection** (you should see a green success message).
-5. Click **Save Settings**.
-6. You're done! Whenever you save a shift, it will automatically upsert directly into your Google Sheet.
+> **Important:** If you previously deployed `google-apps-script/Code.gs`, open your Google Sheet > **Extensions > Apps Script > Deploy > Manage deployments** and **Archive** the old Web App deployment so no public webhook URL remains active.
 
 ---
 
@@ -148,5 +143,6 @@ For an hourly wage of **$12.00 USD/hr**:
 - **Styling**: Tailwind CSS, Plus Jakarta Sans, JetBrains Mono.
 - **Data Visualization**: Chart.js.
 - **Hosting**: GitHub Pages.
-- **Backend / Database**: Google Sheets via Google Apps Script (Web App REST API).
-- **Storage**: Browser LocalStorage with automatic Google Sheet synchronization.
+- **Backend / Database**: Google Sheets API v4 & Google Picker (`drive.file` scope).
+- **Authentication**: Google Identity Services (OAuth 2.0, owner-only Testing mode).
+- **Storage**: Browser LocalStorage (cleared on Sign Out) with direct Google Sheet synchronization.
