@@ -3,7 +3,7 @@
  * DailyPay - Direct Google Sheets API v4 Client
  * =========================================================================
  * Communicates directly with Google Sheets API v4 using the owner's
- * Google OAuth2 access token (drive.file scope). No Apps Script required.
+ * Google OAuth2 access token. No Apps Script or API Keys required.
  * Supports Upserting by date, Bulk Sync, Fetching, and Sheet Initialization.
  * =========================================================================
  */
@@ -251,7 +251,7 @@ class GoogleSheetsClient {
    */
   async testConnection() {
     if (!this.getSpreadsheetId()) {
-      return { success: false, message: "No Google Sheet selected yet." };
+      return { success: false, message: "No Google Sheet linked yet. Click Find & Link Sheet." };
     }
     if (!this.getAccessToken()) {
       return { success: false, message: "Please sign in with Google first." };
@@ -528,7 +528,7 @@ class GoogleSheetsClient {
         mainTag.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20";
         mainTag.textContent = "Not Linked";
       }
-      if (mainSub) mainSub.textContent = "Click Settings (⚙️) to select your existing Google Sheet.";
+      if (mainSub) mainSub.textContent = "Sign in with Google or open Settings (⚙️) to link your DailyPay Tracker sheet.";
       return;
     }
 
