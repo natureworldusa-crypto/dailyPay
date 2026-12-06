@@ -703,7 +703,7 @@ class DailyPayApp {
     const settingsModal = document.getElementById("settingsModal");
     const saveSettingsBtn = document.getElementById("saveSettingsBtn");
     const testSheetBtn = document.getElementById("testSheetConnectionBtn");
-    const changeSheetBtn = document.getElementById("changeLinkedSheetBtn");
+    const relinkSheetBtn = document.getElementById("relinkSheetBtn");
     const syncNowBtn = document.getElementById("syncNowBtn");
     const bulkPushBtn = document.getElementById("bulkPushBtn");
 
@@ -737,13 +737,31 @@ class DailyPayApp {
       });
     }
 
-    // Select / change existing Google Sheet via Google Picker
-    if (changeSheetBtn) {
-      changeSheetBtn.addEventListener("click", () => {
-        if (window.authManager) {
-          window.authManager.openSheetPicker(() => {
-            this.loadSettingsIntoUI();
-          });
+    // Re-find / link Google Sheet by exact name in Drive
+    if (relinkSheetBtn) {
+      relinkSheetBtn.addEventListener("click", async () => {
+        if (!window.authManager) return;
+        const nameInput = document.getElementById("settingsSpreadsheetName");
+        const targetName = (nameInput?.value || "DailyPay Tracker").trim();
+        relinkSheetBtn.disabled = true;
+        relinkSheetBtn.textContent = "Finding...";
+
+        const result = await window.authManager.relinkSheetByName(targetName);
+        relinkSheetBtn.disabled = false;
+        relinkSheetBtn.textContent = "Find & Link Sheet";
+
+        const feedback = document.getElementById("sheetTestFeedback");
+        if (feedback) {
+          feedback.classList.remove("hidden", "text-emerald-400", "text-rose-400");
+          feedback.classList.add(result.success ? "text-emerald-400" : "text-rose-400");
+          feedback.textContent = result.success
+            ? `Linked "${result.file?.name || targetName}" successfully!`
+            : (result.message || "Could not find sheet.");
+        }
+        if (result.success) {
+          this.loadSettingsIntoUI();
+          this.showToast(`Linked "${result.file?.name || targetName}"!`, "success");
+          this.pullFromSheet();
         }
       });
     }
@@ -777,8 +795,7 @@ class DailyPayApp {
     // Save Settings
     if (saveSettingsBtn) {
       saveSettingsBtn.addEventListener("click", () => {
-        const clientId = document.getElementById("settingsGoogleClientId")?.value.trim() || "";
-        const apiKey = document.getElementById("settingsGoogleApiKey")?.value.trim() || "";
+        const sheetName = document.getElementById("settingsSpreadsheetName")?.value.trim() || "DailyPay Tracker";
         const anchorDate = document.getElementById("settingsAnchorDate")?.value || "2026-11-09";
         const autoSync = document.getElementById("settingsAutoSync")?.checked ?? true;
         const columbusTaxRate = Number(document.getElementById("settingsColumbusTaxRate")?.value) / 100 || 0.025;
@@ -786,17 +803,10 @@ class DailyPayApp {
         const isFicaExempt = document.getElementById("settingsFicaExempt")?.checked || false;
 
         window.dataStore.saveSettings({
-          googleClientId: clientId,
-          googleApiKey: apiKey,
+          spreadsheetName: sheetName,
           payPeriodAnchorDate: anchorDate,
           autoSync: autoSync
         });
-
-        if (window.authManager) {
-          window.authManager.initializedClientId = null;
-          window.authManager.tokenClient = null;
-          window.authManager.syncSetupInputsFromSettings();
-        }
 
         window.taxEngine.saveConfig({
           hourlyRate: hourlyRate,
@@ -860,8 +870,7 @@ class DailyPayApp {
     const taxConfig = window.taxEngine.config;
 
     const sheetNameEl = document.getElementById("settingsLinkedSheetName");
-    const clientIdInput = document.getElementById("settingsGoogleClientId");
-    const apiKeyInput = document.getElementById("settingsGoogleApiKey");
+    const sheetNameInput = document.getElementById("settingsSpreadsheetName");
     const anchorInput = document.getElementById("settingsAnchorDate");
     const autoSyncInput = document.getElementById("settingsAutoSync");
     const columbusRateInput = document.getElementById("settingsColumbusTaxRate");
@@ -870,11 +879,10 @@ class DailyPayApp {
 
     if (sheetNameEl) {
       sheetNameEl.textContent = settings.spreadsheetId
-        ? `${settings.spreadsheetName || "Linked Sheet"} (${settings.spreadsheetId.slice(0, 8)}...)`
-        : "No Google Sheet selected yet";
+        ? `${settings.spreadsheetName || "DailyPay Tracker"} (${settings.spreadsheetId.slice(0, 8)}...)`
+        : "Not linked yet (will auto-find on Sign In)";
     }
-    if (clientIdInput) clientIdInput.value = settings.googleClientId || "";
-    if (apiKeyInput) apiKeyInput.value = settings.googleApiKey || "";
+    if (sheetNameInput) sheetNameInput.value = settings.spreadsheetName || "DailyPay Tracker";
     if (anchorInput) anchorInput.value = settings.payPeriodAnchorDate || "2026-11-09";
     if (autoSyncInput) autoSyncInput.checked = settings.autoSync ?? true;
     if (columbusRateInput) columbusRateInput.value = (taxConfig.columbusCityTaxRate * 100).toFixed(2);

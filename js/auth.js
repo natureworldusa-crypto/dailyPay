@@ -1,26 +1,33 @@
 /**
  * =========================================================================
- * DailyPay - Google OAuth2 Authentication & Existing Sheet Picker
+ * DailyPay - Google OAuth2 Authentication & Automatic Sheet Discovery
  * =========================================================================
- * Uses Google Identity Services (GIS) with minimal drive.file scope so the
- * app can only access the single existing Google Sheet selected by the owner.
- * No secrets, sheet IDs, or personal data are stored in GitHub code.
+ * Uses Google Identity Services (GIS) with Testing-mode owner-only access.
+ * After Google Sign-In, automatically locates the owner's existing
+ * "DailyPay Tracker" Google Sheet via Google Drive metadata search.
+ * Zero API Keys, zero spreadsheet IDs, and zero personal data in GitHub.
  * =========================================================================
  */
 
 const AUTH_STORAGE_KEY = "dailyPay_googleAuth";
-const GOOGLE_SCOPES = "openid email profile https://www.googleapis.com/auth/drive.file";
+const DEFAULT_SHEET_NAME = "DailyPay Tracker";
+const GOOGLE_SCOPES = [
+  "openid",
+  "email",
+  "profile",
+  "https://www.googleapis.com/auth/drive.metadata.readonly",
+  "https://www.googleapis.com/auth/spreadsheets"
+].join(" ");
 
 class AuthManager {
   constructor() {
     this.tokenClient = null;
     this.initializedClientId = null;
-    this.pickerApiLoaded = false;
     this.session = this.loadSession();
   }
 
   /**
-   * Load persisted OAuth session from localStorage if still valid
+   * Load persisted OAuth session from localStorage
    */
   loadSession() {
     try {
@@ -66,7 +73,7 @@ class AuthManager {
   }
 
   /**
-   * True when signed in with Google AND an existing Google Sheet is linked
+   * True when signed in with Google AND the target Google Sheet is linked
    */
   isAuthenticated() {
     const settings = window.dataStore?.settings || {};
@@ -85,16 +92,15 @@ class AuthManager {
     return (window.dataStore?.settings?.googleClientId || "").trim();
   }
 
-  getApiKey() {
-    return (window.dataStore?.settings?.googleApiKey || "").trim();
+  getTargetSheetName() {
+    return (window.dataStore?.settings?.spreadsheetName || DEFAULT_SHEET_NAME).trim() || DEFAULT_SHEET_NAME;
   }
 
   /**
    * Initialize auth gate and restore active session if still within 1-hour token window
    */
-  init() {
+  async init() {
     this.bindAuthGateEvents();
-    this.syncSetupInputsFromSettings();
 
     if (this.hasValidToken()) {
       const settings = window.dataStore.settings;
@@ -103,111 +109,58 @@ class AuthManager {
         window.app.onAuthenticated();
         return;
       }
-      // Signed in, waiting to pick existing sheet
-      this.showAuthGate("pick-sheet");
+
+      this.showAuthGate();
+      this.setSignInLoading(true, "Finding DailyPay Tracker in Google Drive...");
+      await this.discoverAndConnectSheet(this.session.accessToken);
       return;
     }
 
-    // Expired or unauthenticated: wipe stale token & cached shift records
     if (this.session) {
       this.clearSession();
     }
     window.dataStore.clearAll();
-    this.showAuthGate("sign-in");
+    this.showAuthGate();
   }
 
   bindAuthGateEvents() {
-    const saveSetupBtn = document.getElementById("authSaveSetupBtn");
     const signInBtn = document.getElementById("googleSignInBtn");
-    const pickSheetBtn = document.getElementById("authPickSheetBtn");
-    const authSignOutBtn = document.getElementById("authGateSignOutBtn");
+    const retryFindBtn = document.getElementById("authRetryFindSheetBtn");
     const headerSignOutBtn = document.getElementById("headerSignOutBtn");
-    const editSetupLink = document.getElementById("authToggleSetupBtn");
-
-    if (saveSetupBtn) {
-      saveSetupBtn.addEventListener("click", () => this.saveSetupConfig());
-    }
 
     if (signInBtn) {
       signInBtn.addEventListener("click", () => this.signIn());
     }
 
-    if (pickSheetBtn) {
-      pickSheetBtn.addEventListener("click", () => this.openSheetPicker());
-    }
+    if (retryFindBtn) {
+      retryFindBtn.addEventListener("click", async () => {
+        const nameInput = document.getElementById("authSheetNameInput");
+        const customName = (nameInput?.value || "").trim() || DEFAULT_SHEET_NAME;
+        window.dataStore.saveSettings({ spreadsheetName: customName, spreadsheetId: "" });
 
-    if (authSignOutBtn) {
-      authSignOutBtn.addEventListener("click", () => this.logout());
+        const token = this.getAccessToken();
+        if (!token) {
+          this.signIn();
+          return;
+        }
+        this.hideAuthError();
+        this.setSignInLoading(true, `Searching Drive for "${customName}"...`);
+        await this.discoverAndConnectSheet(token, customName);
+      });
     }
 
     if (headerSignOutBtn) {
       headerSignOutBtn.addEventListener("click", () => this.logout());
     }
-
-    if (editSetupLink) {
-      editSetupLink.addEventListener("click", () => {
-        const panel = document.getElementById("authSetupPanel");
-        if (panel) panel.classList.toggle("hidden");
-      });
-    }
-  }
-
-  syncSetupInputsFromSettings() {
-    const clientId = this.getClientId();
-    const apiKey = this.getApiKey();
-
-    const gateClientInput = document.getElementById("authClientIdInput");
-    const gateApiKeyInput = document.getElementById("authApiKeyInput");
-    if (gateClientInput) gateClientInput.value = clientId;
-    if (gateApiKeyInput) gateApiKeyInput.value = apiKey;
-
-    const setupPanel = document.getElementById("authSetupPanel");
-    const toggleBtn = document.getElementById("authToggleSetupBtn");
-    if (setupPanel) {
-      if (!clientId || !apiKey) {
-        setupPanel.classList.remove("hidden");
-      } else {
-        setupPanel.classList.add("hidden");
-      }
-    }
-    if (toggleBtn) {
-      toggleBtn.classList.toggle("hidden", !clientId || !apiKey);
-    }
-  }
-
-  saveSetupConfig() {
-    const clientId = (document.getElementById("authClientIdInput")?.value || "").trim();
-    const apiKey = (document.getElementById("authApiKeyInput")?.value || "").trim();
-
-    if (!clientId || !clientId.includes(".apps.googleusercontent.com")) {
-      this.showAuthError("Please enter a valid Google OAuth Client ID (ending in .apps.googleusercontent.com).");
-      return;
-    }
-    if (!apiKey) {
-      this.showAuthError("Please enter your Google Cloud API Key (needed to select your existing Google Sheet).");
-      return;
-    }
-
-    window.dataStore.saveSettings({
-      googleClientId: clientId,
-      googleApiKey: apiKey
-    });
-
-    this.initializedClientId = null;
-    this.tokenClient = null;
-    this.hideAuthError();
-    this.syncSetupInputsFromSettings();
-    window.app.showToast("Google setup saved in this browser!", "success");
   }
 
   /**
-   * Ensure GIS OAuth2 token client is ready for current Client ID
+   * Ensure GIS OAuth2 token client is ready for the configured Client ID
    */
   ensureTokenClient() {
     const clientId = this.getClientId();
     if (!clientId) {
-      this.showAuthError("Please complete the one-time Google Setup above first.");
-      document.getElementById("authSetupPanel")?.classList.remove("hidden");
+      this.showAuthError("Google OAuth Client ID is missing.");
       return false;
     }
 
@@ -234,13 +187,13 @@ class AuthManager {
   }
 
   /**
-   * Trigger Google OAuth sign-in popup (skips consent prompt if already approved previously)
+   * Trigger Google OAuth sign-in popup (uses prompt: '' if previously linked for 1-click renewal)
    */
   signIn() {
     this.hideAuthError();
     if (!this.ensureTokenClient()) return;
 
-    this.setSignInLoading(true);
+    this.setSignInLoading(true, "Waiting for Google Sign-In...");
     const hasPreviouslyLinked = Boolean(window.dataStore?.settings?.spreadsheetId);
 
     try {
@@ -282,110 +235,110 @@ class AuthManager {
       };
 
       this.saveSession({ accessToken, expiresAt, user });
-      this.setSignInLoading(false);
 
       if (window.dataStore.settings.spreadsheetId) {
+        this.setSignInLoading(false);
         this.showAppShell();
         window.app.onAuthenticated();
-      } else {
-        this.showAuthGate("pick-sheet");
+        return;
       }
+
+      this.setSignInLoading(true, `Finding "${this.getTargetSheetName()}" in Google Drive...`);
+      await this.discoverAndConnectSheet(accessToken);
     } catch (err) {
       console.error("Error completing Google sign-in:", err);
       this.clearSession();
       this.setSignInLoading(false);
-      this.showAuthError("Signed in, but failed to verify account profile: " + err.message);
+      this.showAuthError("Sign-in failed: " + err.message);
     }
   }
 
   /**
-   * Open Google Picker so the owner can select their existing Google Sheet once (drive.file scope)
+   * Automatically find the existing spreadsheet by name in the owner's Google Drive
    */
-  openSheetPicker(onLinkedCallback = null) {
-    this.hideAuthError();
-    const token = this.getAccessToken();
-    const clientId = this.getClientId();
-    const apiKey = this.getApiKey();
+  async discoverAndConnectSheet(accessToken, sheetNameOverride = null) {
+    const targetName = (sheetNameOverride || this.getTargetSheetName()).trim();
+    const escapedName = targetName.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    const query = `name='${escapedName}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`;
+    const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name)&orderBy=modifiedTime%20desc&pageSize=5`;
 
-    if (!token) {
-      this.showAuthGate("sign-in");
-      this.showAuthError("Please sign in with Google first.");
-      return;
-    }
-
-    if (!apiKey || !clientId) {
-      this.showAuthError("Google Client ID and API Key are required to open the Google Sheet picker.");
-      return;
-    }
-
-    if (!window.gapi) {
-      this.showAuthError("Google Picker library is still loading. Please try again in a moment.");
-      return;
-    }
-
-    const buildAndShowPicker = () => {
-      const appId = clientId.split("-")[0];
-      const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS)
-        .setIncludeFolders(false)
-        .setSelectFolderEnabled(false);
-
-      const picker = new google.picker.PickerBuilder()
-        .addView(view)
-        .setAppId(appId)
-        .setOAuthToken(token)
-        .setDeveloperKey(apiKey)
-        .setTitle("Select Your Existing DailyPay Google Sheet")
-        .setCallback(async (data) => {
-          if (data.action === google.picker.Action.PICKER_CONFIRM && data.docs && data.docs[0]) {
-            const doc = data.docs[0];
-            window.dataStore.saveSettings({
-              spreadsheetId: doc.id,
-              spreadsheetName: doc.name || "DailyPay Sheet"
-            });
-
-            // Ensure WorkHours tab/headers exist without touching existing rows
-            const prep = await window.sheetsClient.ensureWorkHoursSheet();
-            if (!prep.success) {
-              this.showAuthError(prep.message || "Selected sheet could not be accessed.");
-              return;
-            }
-
-            this.showAppShell();
-            window.app.onAuthenticated();
-            window.app.showToast(`Linked existing sheet: ${doc.name}`, "success");
-
-            if (typeof onLinkedCallback === "function") {
-              onLinkedCallback(doc);
-            }
-          }
-        })
-        .build();
-
-      picker.setVisible(true);
-    };
-
-    if (this.pickerApiLoaded && window.google?.picker) {
-      buildAndShowPicker();
-    } else {
-      window.gapi.load("picker", {
-        callback: () => {
-          this.pickerApiLoaded = true;
-          buildAndShowPicker();
-        },
-        onerror: () => {
-          this.showAuthError("Failed to load Google Picker. Check your internet connection.");
+    try {
+      const res = await fetch(url, {
+        headers: {
+          "Authorization": `Bearer ${accessToken}`,
+          "Accept": "application/json"
         }
       });
+
+      if (res.status === 401) {
+        this.handleUnauthorized();
+        return { success: false, message: "Session expired." };
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error?.message || `Google Drive search failed (HTTP ${res.status})`);
+      }
+
+      const files = data.files || [];
+      if (files.length === 0) {
+        this.setSignInLoading(false);
+        this.showSheetNameFallback(targetName);
+        this.showAuthError(`Could not find an existing Google Sheet named "${targetName}" in your Google Drive. Check the exact name below and try again.`);
+        return { success: false, message: `Sheet "${targetName}" not found.` };
+      }
+
+      const sheetFile = files[0];
+      window.dataStore.saveSettings({
+        spreadsheetId: sheetFile.id,
+        spreadsheetName: sheetFile.name || targetName
+      });
+
+      if (window.sheetsClient) {
+        window.sheetsClient.verifiedSheetId = null;
+        const prep = await window.sheetsClient.ensureWorkHoursSheet();
+        if (!prep.success) {
+          throw new Error(prep.message || "Failed to initialize WorkHours tab.");
+        }
+      }
+
+      this.hideSheetNameFallback();
+      this.setSignInLoading(false);
+      this.showAppShell();
+      window.app.onAuthenticated();
+      return { success: true, file: sheetFile };
+    } catch (err) {
+      console.error("Spreadsheet discovery error:", err);
+      this.setSignInLoading(false);
+      this.showSheetNameFallback(targetName);
+      this.showAuthError(err.message);
+      return { success: false, message: err.message };
     }
   }
 
   /**
-   * Handle 401/expired token from Google Sheets API
+   * Re-discover spreadsheet from Settings modal
+   */
+  async relinkSheetByName(newSheetName) {
+    const token = this.getAccessToken();
+    if (!token) {
+      this.handleUnauthorized();
+      return { success: false, message: "Please sign in with Google first." };
+    }
+
+    const cleanName = (newSheetName || DEFAULT_SHEET_NAME).trim();
+    window.dataStore.saveSettings({ spreadsheetName: cleanName, spreadsheetId: "" });
+    return await this.discoverAndConnectSheet(token, cleanName);
+  }
+
+  /**
+   * Handle 401/expired token from Google APIs
    */
   handleUnauthorized(message = "Your 1-hour Google session expired. Click Sign in with Google to continue.") {
     this.clearSession();
+    this.setSignInLoading(false);
     window.app.stopRealtimeSync();
-    this.showAuthGate("sign-in");
+    this.showAuthGate();
     this.showAuthError(message);
   }
 
@@ -405,33 +358,19 @@ class AuthManager {
     this.clearSession();
     window.dataStore.clearAll();
     window.app.onLoggedOut();
-    this.showAuthGate("sign-in");
+    this.showAuthGate();
   }
 
-  showAuthGate(mode = "sign-in") {
+  showAuthGate() {
     const gate = document.getElementById("authGate");
     const appHeader = document.getElementById("appHeader");
     const appMain = document.getElementById("appMain");
     const appFooter = document.getElementById("appFooter");
 
-    const stepSignIn = document.getElementById("authStepSignIn");
-    const stepPickSheet = document.getElementById("authStepPickSheet");
-    const signedInEmailSpan = document.getElementById("authSignedInEmail");
-
     if (gate) gate.classList.remove("hidden");
     if (appHeader) appHeader.classList.add("hidden");
     if (appMain) appMain.classList.add("hidden");
     if (appFooter) appFooter.classList.add("hidden");
-
-    if (mode === "pick-sheet") {
-      if (stepSignIn) stepSignIn.classList.add("hidden");
-      if (stepPickSheet) stepPickSheet.classList.remove("hidden");
-      if (signedInEmailSpan) signedInEmailSpan.textContent = this.session?.user?.email || "";
-    } else {
-      if (stepSignIn) stepSignIn.classList.remove("hidden");
-      if (stepPickSheet) stepPickSheet.classList.add("hidden");
-      this.syncSetupInputsFromSettings();
-    }
   }
 
   showAppShell() {
@@ -446,6 +385,18 @@ class AuthManager {
     if (appFooter) appFooter.classList.remove("hidden");
 
     this.renderUserProfile();
+  }
+
+  showSheetNameFallback(currentName) {
+    const panel = document.getElementById("authSheetNamePanel");
+    const input = document.getElementById("authSheetNameInput");
+    if (input) input.value = currentName || DEFAULT_SHEET_NAME;
+    if (panel) panel.classList.remove("hidden");
+  }
+
+  hideSheetNameFallback() {
+    const panel = document.getElementById("authSheetNamePanel");
+    if (panel) panel.classList.add("hidden");
   }
 
   renderUserProfile() {
@@ -469,13 +420,13 @@ class AuthManager {
     if (emailEl) emailEl.textContent = user.email || "";
   }
 
-  setSignInLoading(loading) {
+  setSignInLoading(loading, label = null) {
     const btn = document.getElementById("googleSignInBtn");
     const text = document.getElementById("googleSignInBtnText");
     if (!btn) return;
     btn.disabled = loading;
     if (text) {
-      text.textContent = loading ? "Signing in with Google..." : "Sign in with Google";
+      text.textContent = loading ? (label || "Signing in with Google...") : "Sign in with Google";
     }
   }
 

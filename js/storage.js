@@ -11,10 +11,9 @@ const STORAGE_KEY = "dailyPay_records";
 const SETTINGS_KEY = "dailyPay_settings";
 
 const DEFAULT_SETTINGS = {
-  googleClientId: "",
-  googleApiKey: "",
+  googleClientId: "481691615784-tigpuumg7gfj6rgm42sc5ae9me6jesdr.apps.googleusercontent.com",
   spreadsheetId: "",
-  spreadsheetName: "",
+  spreadsheetName: "DailyPay Tracker",
   payPeriodAnchorDate: "2026-11-09", // Anchor date for 2-week bi-weekly cycles
   darkMode: false,
   autoSync: true
@@ -60,7 +59,11 @@ class DataStore {
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
       if (raw) {
-        return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+        const parsed = JSON.parse(raw);
+        const merged = { ...DEFAULT_SETTINGS, ...parsed };
+        if (!merged.googleClientId) merged.googleClientId = DEFAULT_SETTINGS.googleClientId;
+        if (!merged.spreadsheetName) merged.spreadsheetName = DEFAULT_SETTINGS.spreadsheetName;
+        return merged;
       }
     } catch (e) {
       console.error("Failed to load settings", e);
