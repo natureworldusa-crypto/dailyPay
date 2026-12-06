@@ -31,14 +31,115 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <!-- Canvas Confetti CDN -->
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+  <!-- Google Identity Services & Google Picker API -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://apis.google.com/js/api.js" async defer></script>
 
   <!-- Custom CSS -->
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen selection:bg-blue-600 selection:text-white flex flex-col">
 
+  <!-- ================================================================= -->
+  <!-- GOOGLE SIGN-IN SECURITY GATE (Shown until owner authenticates)    -->
+  <!-- ================================================================= -->
+  <section id="authGate" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
+    <div class="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+      <!-- Brand Header -->
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-emerald-500 flex items-center justify-center shadow-lg shadow-blue-500/20 text-2xl font-bold shrink-0">
+          ⚡
+        </div>
+        <div>
+          <h1 class="text-xl font-black tracking-tight text-white">DailyPay</h1>
+          <p class="text-xs text-slate-400">Private Google-Authenticated Work & Tax Tracker</p>
+        </div>
+      </div>
+
+      <!-- Error Banner -->
+      <div id="authErrorBanner" class="hidden p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs leading-relaxed">
+        <span class="font-bold text-rose-200 block mb-0.5">Authentication Notice</span>
+        <span id="authErrorText"></span>
+      </div>
+
+      <!-- Step 1: Sign in with Google -->
+      <div id="authStepSignIn" class="space-y-5">
+        <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/80 space-y-2 text-xs text-slate-300">
+          <div class="flex items-center gap-2 font-semibold text-emerald-400">
+            <span>🔒</span>
+            <span>Owner-Only Protected Access</span>
+          </div>
+          <p class="text-slate-400 leading-relaxed">
+            Sign in with your Google account to unlock your dashboard and sync directly with your private Google Sheet. Nothing is stored publicly on GitHub.
+          </p>
+        </div>
+
+        <!-- One-time Browser Setup Panel (Client ID + API Key) -->
+        <div id="authSetupPanel" class="hidden p-4 rounded-2xl bg-slate-950 border border-blue-500/30 space-y-3">
+          <div>
+            <h2 class="text-xs font-bold text-blue-400 uppercase tracking-wider">First-Time Browser Setup</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">
+              Saved only in this browser. Needed so Google knows which app is requesting sign-in and sheet selection.
+            </p>
+          </div>
+          <div>
+            <label for="authClientIdInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Google OAuth Client ID</label>
+            <input type="text" id="authClientIdInput" placeholder="123456789-abc....apps.googleusercontent.com"
+                   class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white font-mono text-xs focus:outline-none focus:border-blue-500">
+          </div>
+          <div>
+            <label for="authApiKeyInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Google Cloud API Key (for Sheet Picker)</label>
+            <input type="text" id="authApiKeyInput" placeholder="AIzaSy..."
+                   class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white font-mono text-xs focus:outline-none focus:border-blue-500">
+          </div>
+          <button type="button" id="authSaveSetupBtn"
+                  class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors">
+            Save Google Setup
+          </button>
+        </div>
+
+        <button type="button" id="googleSignInBtn"
+                class="w-full py-3 px-4 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-sm shadow-lg flex items-center justify-center gap-3 transition-all disabled:opacity-60">
+          <svg class="w-5 h-5" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+          </svg>
+          <span id="googleSignInBtnText">Sign in with Google</span>
+        </button>
+
+        <div class="text-center">
+          <button type="button" id="authToggleSetupBtn" class="hidden text-xs text-slate-400 hover:text-slate-200 underline">
+            Edit Google Client ID / API Key
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 2: Select Existing Google Sheet (first time on this browser) -->
+      <div id="authStepPickSheet" class="hidden space-y-5">
+        <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200 space-y-1">
+          <p class="font-bold">Signed in as <span id="authSignedInEmail" class="underline"></span></p>
+          <p class="text-emerald-300/90">
+            Select your existing <strong>DailyPay Tracker</strong> Google Sheet once. DailyPay will only have permission to access that single spreadsheet.
+          </p>
+        </div>
+
+        <button type="button" id="authPickSheetBtn"
+                class="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition-all">
+          📊 Select Existing Google Sheet
+        </button>
+
+        <button type="button" id="authGateSignOutBtn"
+                class="w-full py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors">
+          Sign out / Switch Google Account
+        </button>
+      </div>
+    </div>
+  </section>
+
   <!-- Header / Navbar -->
-  <header class="sticky top-0 z-40 bg-slate-950/80 backdrop-blur-md border-b border-slate-800/80">
+  <header id="appHeader" class="hidden sticky top-0 z-40 bg-slate-950/80 backdrop-blur-md border-b border-slate-800/80">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
       
       <!-- Logo & App Name -->
@@ -91,6 +192,20 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
           </svg>
         </button>
+
+        <!-- Authenticated User Pill & Sign Out -->
+        <div id="userProfileBadge" class="hidden flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-xl bg-slate-900 border border-slate-800">
+          <img id="userAvatarImg" src="" alt="Profile" class="hidden w-6 h-6 rounded-full border border-slate-700">
+          <div class="hidden lg:block leading-tight">
+            <p id="userDisplayName" class="text-[11px] font-bold text-white max-w-[110px] truncate"></p>
+            <p id="userDisplayEmail" class="text-[10px] text-slate-400 max-w-[110px] truncate"></p>
+          </div>
+          <button type="button" id="headerSignOutBtn"
+                  class="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-[11px] font-semibold border border-rose-500/20 transition-colors"
+                  title="Sign out & clear local shift cache">
+            Sign Out
+          </button>
+        </div>
       </div>
 
     </div>
@@ -121,7 +236,7 @@
   </header>
 
   <!-- Main Content Container -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  <main id="appMain" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
     <!-- Google Sheet Live Sync Center Bar (Prominent at top of page) -->
     <div id="mainSyncBar" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
@@ -771,7 +886,7 @@
   </main>
 
   <!-- Footer -->
-  <footer class="border-t border-slate-800/80 bg-slate-950/80 py-6 mt-12 text-center text-xs text-slate-500">
+  <footer id="appFooter" class="hidden border-t border-slate-800/80 bg-slate-950/80 py-6 mt-12 text-center text-xs text-slate-500">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
       <p>DailyPay &bull; Hosted on GitHub Pages &bull; Google Sheets Integrated</p>
       <div class="flex items-center gap-4 text-slate-400">
@@ -793,28 +908,50 @@
           <span class="text-2xl">⚙️</span>
           <div>
             <h3 class="text-lg font-bold text-white">Settings & Google Sheets Sync</h3>
-            <p class="text-xs text-slate-400">Configure your Google Sheet webhook & tax preferences</p>
+            <p class="text-xs text-slate-400">Configure your Google Sheet link & tax preferences</p>
           </div>
         </div>
         <button id="closeSettingsBtn" class="text-slate-400 hover:text-white p-1 rounded-lg">✕</button>
       </div>
 
-      <!-- Google Sheet Web App URL -->
-      <div class="space-y-2">
-        <label for="settingsGoogleSheetUrl" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
-          Google Apps Script Web App URL
+      <!-- Linked Existing Google Sheet -->
+      <div class="space-y-3">
+        <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+          Linked Existing Google Sheet
         </label>
-        <div class="flex gap-2">
-          <input type="url" id="settingsGoogleSheetUrl" placeholder="https://script.google.com/macros/s/.../exec"
-                 class="flex-1 px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white font-mono text-xs focus:outline-none focus:border-blue-500">
-          <button type="button" id="testSheetConnectionBtn" 
-                  class="px-3.5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl text-xs whitespace-nowrap transition-colors">
-            Test Connection
-          </button>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <span id="settingsLinkedSheetName" class="text-xs font-mono text-slate-200 truncate">No Google Sheet selected yet</span>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="changeLinkedSheetBtn"
+                    class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-xs whitespace-nowrap transition-colors">
+              Pick Existing Sheet
+            </button>
+            <button type="button" id="testSheetConnectionBtn"
+                    class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-lg text-xs whitespace-nowrap transition-colors">
+              Test Connection
+            </button>
+          </div>
         </div>
         <div id="sheetTestFeedback" class="hidden text-xs font-medium mt-1"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label for="settingsGoogleClientId" class="block text-[11px] font-semibold text-slate-400 mb-1">
+              Google OAuth Client ID
+            </label>
+            <input type="text" id="settingsGoogleClientId" placeholder="...apps.googleusercontent.com"
+                   class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white font-mono text-xs focus:outline-none focus:border-blue-500">
+          </div>
+          <div>
+            <label for="settingsGoogleApiKey" class="block text-[11px] font-semibold text-slate-400 mb-1">
+              Google Cloud API Key
+            </label>
+            <input type="text" id="settingsGoogleApiKey" placeholder="AIzaSy..."
+                   class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white font-mono text-xs focus:outline-none focus:border-blue-500">
+          </div>
+        </div>
         <p class="text-[11px] text-slate-500">
-          Deploy your Google Sheet with the script in <code class="text-blue-400 font-mono">google-apps-script/Code.gs</code>.
+          Stored only in this browser. DailyPay connects directly to your selected sheet via Google OAuth (<code class="text-blue-400 font-mono">drive.file</code>).
         </p>
       </div>
 
@@ -874,7 +1011,7 @@
       <!-- Database Policy Info -->
       <div class="pt-3 border-t border-slate-800 text-xs text-slate-400 flex items-center gap-2">
         <span>🔒</span>
-        <span>Google Sheet is the central database. Deletions and data modifications are managed directly in Google Sheets by admins.</span>
+        <span>Private Google Sheet database. Secured with Google Sign-In and restricted to your selected sheet only.</span>
       </div>
 
       <!-- Save Button -->
@@ -928,6 +1065,7 @@
   <!-- Scripts -->
   <script src="js/tax.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/sheets.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/app.js"></script>

@@ -1,117 +1,329 @@
 /**
  * =========================================================================
- * DailyPay - Google Sheets Integration Client
+ * DailyPay - Direct Google Sheets API v4 Client
  * =========================================================================
- * Communicates with the Google Apps Script Web App to sync work hours.
- * Supports Upserting, Bulk Sync, Fetching, and Health Checks.
+ * Communicates directly with Google Sheets API v4 using the owner's
+ * Google OAuth2 access token (drive.file scope). No Apps Script required.
+ * Supports Upserting by date, Bulk Sync, Fetching, and Sheet Initialization.
  * =========================================================================
  */
+
+const SHEETS_API_BASE = "https://sheets.googleapis.com/v4/spreadsheets";
+const WORK_HOURS_SHEET = "WorkHours";
+const WORK_HOURS_HEADERS = [
+  "Date",
+  "Start Time",
+  "End Time",
+  "Break (Mins)",
+  "Total Hours",
+  "Hourly Rate ($)",
+  "Gross Pay ($)",
+  "Columbus Tax ($)",
+  "Net Pay ($)",
+  "Notes",
+  "Last Updated"
+];
 
 class GoogleSheetsClient {
   constructor() {
     this.isSyncing = false;
     this.lastSyncTime = null;
+    this.verifiedSheetId = null;
   }
 
-  getUrl() {
-    const settings = window.dataStore.settings;
-    return (settings && settings.googleSheetUrl) ? settings.googleSheetUrl.trim() : "";
+  getSpreadsheetId() {
+    const settings = window.dataStore?.settings;
+    return (settings && settings.spreadsheetId) ? settings.spreadsheetId.trim() : "";
+  }
+
+  getSpreadsheetName() {
+    const settings = window.dataStore?.settings;
+    return (settings && settings.spreadsheetName) ? settings.spreadsheetName.trim() : "Google Sheet";
+  }
+
+  getAccessToken() {
+    return window.authManager ? window.authManager.getAccessToken() : null;
   }
 
   isConnected() {
-    const url = this.getUrl();
-    return Boolean(url && url.startsWith("https://script.google.com/macros/s/"));
+    return Boolean(this.getSpreadsheetId() && this.getAccessToken());
   }
 
   /**
-   * Test connection to Google Apps Script Web App
+   * Shared authenticated fetch helper for Google Sheets API v4
    */
-  async testConnection(customUrl = null) {
-    let url = (customUrl || this.getUrl()).trim();
-    if (!url) {
-      return { success: false, message: "Please provide a valid Google Apps Script Web App URL." };
+  async _apiFetch(path = "", options = {}) {
+    const spreadsheetId = this.getSpreadsheetId();
+    const token = this.getAccessToken();
+
+    if (!spreadsheetId) {
+      throw new Error("No Google Sheet linked. Please select your existing sheet.");
+    }
+    if (!token) {
+      if (window.authManager) window.authManager.handleUnauthorized();
+      throw new Error("Google session expired. Please sign in again.");
     }
 
-    // Help users who mistakenly copy the Apps Script editor URL (/edit) instead of Web App (/exec)
-    if (url.includes("/edit")) {
-      return {
-        success: false,
-        message: "This is the Apps Script editor URL. Please use the Web App URL ending with /exec (from Deploy > New deployment > Web app)."
-      };
+    const url = `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}${path}`;
+    const headers = {
+      "Authorization": `Bearer ${token}`,
+      "Accept": "application/json",
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {})
+    };
+
+    const response = await fetch(url, { ...options, headers });
+
+    if (response.status === 401) {
+      if (window.authManager) window.authManager.handleUnauthorized();
+      throw new Error("Google session expired (401). Please sign in again.");
+    }
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const apiMsg = data?.error?.message || `HTTP ${response.status}: ${response.statusText}`;
+      throw new Error(apiMsg);
+    }
+
+    return data;
+  }
+
+  /**
+   * Normalize date cell values (YYYY-MM-DD, ISO, or M/D/YYYY) into YYYY-MM-DD
+   */
+  normalizeDate(val) {
+    if (val === null || val === undefined) return "";
+    const str = String(val).trim();
+    if (!str) return "";
+
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+      return str.slice(0, 10);
+    }
+
+    const slashMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (slashMatch) {
+      const m = slashMatch[1].padStart(2, "0");
+      const d = slashMatch[2].padStart(2, "0");
+      const y = slashMatch[3];
+      return `${y}-${m}-${d}`;
+    }
+
+    // Google Sheets serial date number fallback (days since 1899-12-30)
+    if (/^\d+(\.\d+)?$/.test(str)) {
+      const serial = Number(str);
+      if (serial > 20000 && serial < 90000) {
+        const utcMs = Math.round((serial - 25569) * 86400 * 1000);
+        const dt = new Date(utcMs);
+        const y = dt.getUTCFullYear();
+        const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+        const d = String(dt.getUTCDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+    }
+
+    return str;
+  }
+
+  /**
+   * Normalize time string ("9:00", "09:00:00", "5:30 PM") to "HH:MM" for <input type="time">
+   */
+  normalizeTime(val) {
+    if (val === null || val === undefined) return "";
+    const str = String(val).trim();
+    if (!str) return "";
+
+    const ampmMatch = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+    if (ampmMatch) {
+      let hours = parseInt(ampmMatch[1], 10);
+      const mins = ampmMatch[2];
+      const period = ampmMatch[3].toUpperCase();
+      if (period === "PM" && hours < 12) hours += 12;
+      if (period === "AM" && hours === 12) hours = 0;
+      return `${String(hours).padStart(2, "0")}:${mins}`;
+    }
+
+    const hmMatch = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (hmMatch) {
+      return `${hmMatch[1].padStart(2, "0")}:${hmMatch[2]}`;
+    }
+
+    return str;
+  }
+
+  /**
+   * Build 11-column row array matching the WorkHours schema (A:K)
+   */
+  buildRowValues(record) {
+    const calc = window.taxEngine.calculate(record.totalHours, record.hourlyRate);
+    const nowTimestamp = new Date().toISOString().replace("T", " ").slice(0, 19);
+
+    return [
+      record.date,
+      record.startTime || "",
+      record.endTime || "",
+      Number(record.breakMinutes) || 0,
+      Number(record.totalHours) || 0,
+      Number(record.hourlyRate) || 12,
+      Number(record.grossPay ?? calc.grossPay) || 0,
+      Number(record.taxAmount ?? calc.taxes.totalTax) || 0,
+      Number(record.netPay ?? calc.netPay) || 0,
+      record.notes || "",
+      nowTimestamp
+    ];
+  }
+
+  /**
+   * Ensure the WorkHours tab and header row exist in the linked spreadsheet
+   */
+  async ensureWorkHoursSheet() {
+    const spreadsheetId = this.getSpreadsheetId();
+    if (this.verifiedSheetId === spreadsheetId) {
+      return { success: true };
     }
 
     try {
-      // Test using GET request
-      const testEndpoint = `${url}${url.includes("?") ? "&" : "?"}action=test&_t=${Date.now()}`;
-      const response = await fetch(testEndpoint, {
-        method: "GET",
-        headers: { "Accept": "application/json" }
-      });
+      const meta = await this._apiFetch("?fields=properties.title,sheets.properties(sheetId,title)");
+      const sheets = meta.sheets || [];
+      let targetSheet = sheets.find(s => s.properties?.title === WORK_HOURS_SHEET);
 
-      if (!response.ok) {
-        return { success: false, message: `Server returned HTTP ${response.status}: ${response.statusText}` };
+      if (!targetSheet) {
+        const addRes = await this._apiFetch(":batchUpdate", {
+          method: "POST",
+          body: JSON.stringify({
+            requests: [{ addSheet: { properties: { title: WORK_HOURS_SHEET } } }]
+          })
+        });
+        targetSheet = addRes.replies?.[0]?.addSheet;
       }
 
-      const data = await response.json();
-      if (data.status === "success") {
-        return { success: true, message: data.message || "Connection successful!" };
-      } else {
-        return { success: false, message: data.message || "Unexpected response from script." };
+      const sheetId = targetSheet?.properties?.sheetId;
+      const headerRange = `${WORK_HOURS_SHEET}!A1:K1`;
+      const headerCheck = await this._apiFetch(`/values/${encodeURIComponent(headerRange)}`);
+
+      if (!headerCheck.values || headerCheck.values.length === 0 || headerCheck.values[0].length === 0) {
+        await this._apiFetch(`/values/${encodeURIComponent(headerRange)}?valueInputOption=RAW`, {
+          method: "PUT",
+          body: JSON.stringify({ values: [WORK_HOURS_HEADERS] })
+        });
+
+        if (sheetId !== undefined) {
+          await this._apiFetch(":batchUpdate", {
+            method: "POST",
+            body: JSON.stringify({
+              requests: [
+                {
+                  updateSheetProperties: {
+                    properties: { sheetId, gridProperties: { frozenRowCount: 1 } },
+                    fields: "gridProperties.frozenRowCount"
+                  }
+                },
+                {
+                  repeatCell: {
+                    range: { sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 11 },
+                    cell: {
+                      userEnteredFormat: {
+                        backgroundColor: { red: 0.145, green: 0.388, blue: 0.922 },
+                        textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } }
+                      }
+                    },
+                    fields: "userEnteredFormat(backgroundColor,textFormat)"
+                  }
+                }
+              ]
+            })
+          });
+        }
       }
+
+      if (meta.properties?.title) {
+        window.dataStore.saveSettings({ spreadsheetName: meta.properties.title });
+      }
+      this.verifiedSheetId = spreadsheetId;
+      return { success: true };
     } catch (err) {
-      console.error("Test connection error:", err);
-      return {
-        success: false,
-        message: "Failed to connect. Make sure the Web App is deployed with 'Who has access: Anyone' and permissions were authorized."
-      };
+      console.error("Failed to verify WorkHours sheet:", err);
+      return { success: false, message: err.message };
     }
+  }
+
+  /**
+   * Test direct connection to linked Google Sheet
+   */
+  async testConnection() {
+    if (!this.getSpreadsheetId()) {
+      return { success: false, message: "No Google Sheet selected yet." };
+    }
+    if (!this.getAccessToken()) {
+      return { success: false, message: "Please sign in with Google first." };
+    }
+
+    try {
+      const meta = await this._apiFetch("?fields=properties.title");
+      const title = meta.properties?.title || this.getSpreadsheetName();
+      window.dataStore.saveSettings({ spreadsheetName: title });
+      return { success: true, message: `Connected directly to "${title}" via your Google account!` };
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  }
+
+  /**
+   * Read existing date -> 1-based sheet row index map from Column A
+   */
+  async _getDateRowMap() {
+    const range = `${WORK_HOURS_SHEET}!A2:A`;
+    const res = await this._apiFetch(
+      `/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`
+    );
+    const map = new Map();
+    const rows = res.values || [];
+    for (let i = 0; i < rows.length; i++) {
+      const dateStr = this.normalizeDate(rows[i]?.[0]);
+      if (dateStr && !map.has(dateStr)) {
+        map.set(dateStr, i + 2); // 1-based sheet row (row 1 is headers)
+      }
+    }
+    return map;
   }
 
   /**
    * Upsert a single record to Google Sheet
-   * @param {object} record 
+   * @param {object} record
    */
   async upsertToSheet(record) {
-    const url = this.getUrl();
     if (!this.isConnected()) {
-      return { success: false, offline: true, message: "Google Sheet URL not configured. Stored locally." };
+      return { success: false, offline: true, message: "Google Sheet not connected or signed out." };
     }
 
     this.isSyncing = true;
     this.updateStatusBadge("syncing");
 
     try {
-      const payload = {
-        action: "upsert",
-        data: {
-          date: record.date,
-          startTime: record.startTime || "",
-          endTime: record.endTime || "",
-          breakMinutes: record.breakMinutes || 0,
-          totalHours: record.totalHours || 0,
-          hourlyRate: record.hourlyRate || 12,
-          grossPay: record.grossPay || 0,
-          taxAmount: record.taxAmount || 0,
-          netPay: record.netPay || 0,
-          notes: record.notes || ""
-        }
-      };
+      const prep = await this.ensureWorkHoursSheet();
+      if (!prep.success) throw new Error(prep.message);
 
-      // Use text/plain to avoid CORS preflight options block with Google Apps Script
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
+      const dateTarget = String(record.date).trim();
+      const dateMap = await this._getDateRowMap();
+      const rowIndex = dateMap.get(dateTarget) || -1;
+      const rowValues = this.buildRowValues(record);
 
-      if (!response.ok) {
-        throw new Error(`Server returned HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const result = await response.json();
-      if (!result || result.status !== "success") {
-        const errorDetail = (result && result.message) || "Script returned failure status without message";
-        throw new Error(errorDetail);
+      let action = "inserted";
+      if (rowIndex > 0) {
+        const updateRange = `${WORK_HOURS_SHEET}!A${rowIndex}:K${rowIndex}`;
+        await this._apiFetch(`/values/${encodeURIComponent(updateRange)}?valueInputOption=USER_ENTERED`, {
+          method: "PUT",
+          body: JSON.stringify({ values: [rowValues] })
+        });
+        action = "updated";
+      } else {
+        const appendRange = `${WORK_HOURS_SHEET}!A:K`;
+        await this._apiFetch(
+          `/values/${encodeURIComponent(appendRange)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
+          {
+            method: "POST",
+            body: JSON.stringify({ values: [rowValues] })
+          }
+        );
       }
 
       this.lastSyncTime = new Date();
@@ -119,9 +331,9 @@ class GoogleSheetsClient {
 
       return {
         success: true,
-        action: result.action,
-        rowIndex: result.rowIndex,
-        message: result.message || `Successfully ${result.action || 'saved'} in Google Sheet!`
+        action,
+        rowIndex: rowIndex > 0 ? rowIndex : null,
+        message: `Successfully ${action} ${dateTarget} in Google Sheet!`
       };
     } catch (err) {
       console.error("Error upserting to Google Sheet:", err);
@@ -129,7 +341,7 @@ class GoogleSheetsClient {
       return {
         success: false,
         error: err.message,
-        message: err.message || "Failed to save to Google Sheet. Check permissions or network."
+        message: err.message || "Failed to save to Google Sheet."
       };
     } finally {
       this.isSyncing = false;
@@ -137,13 +349,12 @@ class GoogleSheetsClient {
   }
 
   /**
-   * Fetch all records from Google Sheet and merge/replace locally
-   * @param {boolean} silent If true, suppresses visual syncing states for background real-time polling
+   * Fetch all records from Google Sheet and synchronize local store
+   * @param {boolean} silent
    */
   async fetchFromSheet(silent = false) {
-    const url = this.getUrl();
     if (!this.isConnected()) {
-      return { success: false, message: "Google Sheet URL not configured." };
+      return { success: false, message: "Google Sheet not connected or signed out." };
     }
 
     if (this.isSyncing) return { success: false, inProgress: true };
@@ -154,40 +365,62 @@ class GoogleSheetsClient {
     }
 
     try {
-      const fetchUrl = `${url}${url.includes("?") ? "&" : "?"}_t=${Date.now()}`;
-      const response = await fetch(fetchUrl, {
-        method: "GET",
-        headers: { "Accept": "application/json" }
-      });
+      const prep = await this.ensureWorkHoursSheet();
+      if (!prep.success) throw new Error(prep.message);
 
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      const range = `${WORK_HOURS_SHEET}!A2:K`;
+      const data = await this._apiFetch(
+        `/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`
+      );
+
+      const rows = data.values || [];
+      const records = [];
+
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || row[0] === undefined || row[0] === null) continue;
+
+        const dateStr = this.normalizeDate(row[0]);
+        if (!dateStr) continue;
+
+        const startTime = this.normalizeTime(row[1]);
+        const endTime = this.normalizeTime(row[2]);
+        const totalHours = Number(row[4]) || 0;
+
+        if (totalHours <= 0 && !startTime && !endTime) continue;
+
+        records.push({
+          date: dateStr,
+          startTime,
+          endTime,
+          breakMinutes: Number(row[3]) || 0,
+          totalHours,
+          hourlyRate: Number(row[5]) || 12,
+          grossPay: Number(row[6]) || 0,
+          taxAmount: Number(row[7]) || 0,
+          netPay: Number(row[8]) || 0,
+          notes: String(row[9] || ""),
+          lastUpdated: String(row[10] || "")
+        });
       }
 
-      const data = await response.json();
-      if (data.status === "success" && Array.isArray(data.records)) {
-        // Compare with current store before updating
-        const prevRecords = window.dataStore.records;
-        const prevKeys = prevRecords.map(r => `${r.date}_${r.totalHours}_${r.hourlyRate}`).join("|");
-        const newKeys = data.records.map(r => `${r.date}_${r.totalHours}_${r.hourlyRate}`).join("|");
-        const hasChanged = prevKeys !== newKeys || prevRecords.length !== data.records.length;
+      const prevRecords = window.dataStore.records;
+      const prevKeys = prevRecords.map(r => `${r.date}_${r.totalHours}_${r.hourlyRate}_${r.notes || ""}`).join("|");
+      const newKeys = records.map(r => `${r.date}_${r.totalHours}_${r.hourlyRate}_${r.notes || ""}`).join("|");
+      const hasChanged = prevKeys !== newKeys || prevRecords.length !== records.length;
 
-        // ALWAYS synchronize local storage with the exact state of the Google Sheet (even if 0 records!)
-        window.dataStore.setAllRecords(data.records);
-        this.lastSyncTime = new Date();
-        this.updateStatusBadge("synced");
+      window.dataStore.setAllRecords(records);
+      this.lastSyncTime = new Date();
+      this.updateStatusBadge("synced");
 
-        return {
-          success: true,
-          hasChanged: hasChanged,
-          count: data.records.length,
-          message: data.records.length > 0 
-            ? `Successfully loaded ${data.records.length} records from Google Sheet.`
-            : "Google Sheet is empty (0 shifts). Local app data cleared to match your sheet."
-        };
-      } else {
-        throw new Error(data.message || "Failed to parse records.");
-      }
+      return {
+        success: true,
+        hasChanged,
+        count: records.length,
+        message: records.length > 0
+          ? `Successfully loaded ${records.length} records from Google Sheet.`
+          : "Google Sheet is empty (0 shifts). Local app data cleared to match your sheet."
+      };
     } catch (err) {
       if (!silent) {
         console.error("Error fetching from Google Sheet:", err);
@@ -203,12 +436,11 @@ class GoogleSheetsClient {
   }
 
   /**
-   * Sync all local records to Google Sheet in bulk
+   * Sync all local records to Google Sheet in bulk (batchUpdate + append)
    */
   async bulkSyncToSheet() {
-    const url = this.getUrl();
     if (!this.isConnected()) {
-      return { success: false, message: "Google Sheet URL not configured." };
+      return { success: false, message: "Google Sheet not connected or signed out." };
     }
 
     const records = window.dataStore.records;
@@ -220,32 +452,53 @@ class GoogleSheetsClient {
     this.updateStatusBadge("syncing");
 
     try {
-      const payload = {
-        action: "bulkSync",
-        records: records.map(r => ({
-          date: r.date,
-          startTime: r.startTime || "",
-          endTime: r.endTime || "",
-          breakMinutes: r.breakMinutes || 0,
-          totalHours: r.totalHours || 0,
-          hourlyRate: r.hourlyRate || 12,
-          grossPay: r.grossPay || 0,
-          taxAmount: r.taxAmount || 0,
-          netPay: r.netPay || 0,
-          notes: r.notes || ""
-        }))
-      };
+      const prep = await this.ensureWorkHoursSheet();
+      if (!prep.success) throw new Error(prep.message);
 
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
+      const dateMap = await this._getDateRowMap();
+      const updates = [];
+      const inserts = [];
 
-      const result = await response.json();
+      for (const record of records) {
+        const rowValues = this.buildRowValues(record);
+        const existingRow = dateMap.get(String(record.date).trim());
+        if (existingRow) {
+          updates.push({
+            range: `${WORK_HOURS_SHEET}!A${existingRow}:K${existingRow}`,
+            values: [rowValues]
+          });
+        } else {
+          inserts.push(rowValues);
+        }
+      }
+
+      if (updates.length > 0) {
+        await this._apiFetch("/values:batchUpdate", {
+          method: "POST",
+          body: JSON.stringify({
+            valueInputOption: "USER_ENTERED",
+            data: updates
+          })
+        });
+      }
+
+      if (inserts.length > 0) {
+        const appendRange = `${WORK_HOURS_SHEET}!A:K`;
+        await this._apiFetch(
+          `/values/${encodeURIComponent(appendRange)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
+          {
+            method: "POST",
+            body: JSON.stringify({ values: inserts })
+          }
+        );
+      }
+
       this.lastSyncTime = new Date();
       this.updateStatusBadge("synced");
-      return { success: true, message: result.message || "Bulk sync completed!" };
+      return {
+        success: true,
+        message: `Synced ${records.length} records (${updates.length} updated, ${inserts.length} inserted)!`
+      };
     } catch (err) {
       console.error("Bulk sync error:", err);
       this.updateStatusBadge("error");
@@ -265,19 +518,19 @@ class GoogleSheetsClient {
     const mainTag = document.getElementById("mainSyncStatusTag");
     const mainSub = document.getElementById("mainSyncSubtext");
 
+    const sheetName = this.getSpreadsheetName();
+
     if (!this.isConnected()) {
       if (badge) badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20";
-      if (text) text.textContent = "Google Sheet: Not Connected";
+      if (text) text.textContent = "Google Sheet: Not Linked";
       if (icon) icon.className = "w-2 h-2 rounded-full bg-amber-500";
       if (mainTag) {
         mainTag.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20";
-        mainTag.textContent = "Not Connected";
+        mainTag.textContent = "Not Linked";
       }
-      if (mainSub) mainSub.textContent = "Click Settings (⚙️) to paste your Google Apps Script URL to enable live sheet sync.";
+      if (mainSub) mainSub.textContent = "Click Settings (⚙️) to select your existing Google Sheet.";
       return;
     }
-
-    const timeStr = this.lastSyncTime ? `Synced (${this.lastSyncTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : "Synced with Google Sheet";
 
     switch (status) {
       case "syncing":
@@ -287,17 +540,17 @@ class GoogleSheetsClient {
           mainTag.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 animate-pulse";
           mainTag.textContent = "Syncing...";
         }
-        if (mainSub) mainSub.textContent = "Communicating with your Google Sheet...";
+        if (mainSub) mainSub.textContent = `Communicating directly with "${sheetName}"...`;
         break;
       case "synced":
         if (badge) badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-500 border border-emerald-500/20";
-        if (text) text.textContent = "Live Synced with Sheet";
+        if (text) text.textContent = `Synced: ${sheetName}`;
         if (icon) icon.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
         if (mainTag) {
           mainTag.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
-          mainTag.textContent = "Live Real-Time Sync";
+          mainTag.textContent = "Private Google Sync";
         }
-        if (mainSub) mainSub.textContent = `Real-time sync active. Google Sheet is your live database. Checked: ${this.lastSyncTime ? this.lastSyncTime.toLocaleTimeString() : 'Just now'}`;
+        if (mainSub) mainSub.textContent = `Connected directly to "${sheetName}" via your Google account. Checked: ${this.lastSyncTime ? this.lastSyncTime.toLocaleTimeString() : "Just now"}`;
         break;
       case "error":
         if (badge) badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-500 border border-rose-500/20";
@@ -307,17 +560,17 @@ class GoogleSheetsClient {
           mainTag.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20";
           mainTag.textContent = "Sync Error";
         }
-        if (mainSub) mainSub.textContent = "Unable to reach Google Sheet. Data saved in browser memory.";
+        if (mainSub) mainSub.textContent = "Unable to reach Google Sheet. Check your connection or sign in again.";
         break;
       default:
         if (badge) badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-500 border border-emerald-500/20";
-        if (text) text.textContent = "Google Sheet Connected";
+        if (text) text.textContent = `Connected: ${sheetName}`;
         if (icon) icon.className = "w-2 h-2 rounded-full bg-emerald-500";
         if (mainTag) {
           mainTag.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
           mainTag.textContent = "Connected ✓";
         }
-        if (mainSub) mainSub.textContent = "All shifts automatically upsert by date into your Google Sheet.";
+        if (mainSub) mainSub.textContent = `All shifts automatically upsert by date into "${sheetName}".`;
     }
   }
 }
