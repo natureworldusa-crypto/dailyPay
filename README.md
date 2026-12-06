@@ -68,33 +68,44 @@ git push -u origin main
 
 DailyPay talks directly to **Google Sheets** using your own Google account login—nothing sensitive is stored in GitHub, and no public Apps Script link is needed.
 
-### 1. Create Your Google Cloud Project (One-Time Setup)
+### 1. Create Your Google Cloud Project & Enable the 3 APIs
 1. Open [Google Cloud Console](https://console.cloud.google.com/) and create a new project (e.g., `DailyPay`).
-2. Go to **APIs & Services > Library** and enable these 3 APIs:
+2. Go to **APIs & Services > Library** and enable these 3 APIs *(if Google shows a "You may need credentials" banner on each API page, ignore/skip it for now—you only create 1 OAuth Client ID and 1 API Key total after all 3 are enabled)*:
    - **Google Sheets API**
    - **Google Drive API**
    - **Google Picker API**
 
-### 2. Lock Access to Your Google Account Only (OAuth Consent Screen)
-1. Go to **APIs & Services > OAuth consent screen**.
-2. Choose **External**, fill in App Name (`DailyPay`) and your email, and save.
-3. Under **Audience / Publishing status**, keep it in **Testing** mode.
-4. Under **Test users**, add **ONLY your own Gmail address**. *(This ensures Google blocks every other Google account from signing in.)*
+### 2. Lock Access to Your Google Account Only (Google Auth Platform / OAuth Consent Screen)
+1. In the left menu, go to **APIs & Services > OAuth consent screen** (or open the top-left `☰` menu and select **Google Auth Platform**).
+2. If you see *"Google Auth Platform not configured yet"*, click **Get Started**:
+   - **App Information:** Set **App name** to `DailyPay`, select your Gmail under **User support email**, and click **Next**.
+   - **Audience:** Select **External** and click **Next**.
+   - **Contact Information:** Enter your Gmail address and click **Next**.
+   - **Finish:** Check *"I agree to the Google API Services: User Data Policy"*, click **Continue**, then **Create**.
+3. In the left sidebar under **Google Auth Platform**, click **Audience**:
+   - Confirm **Publishing status** is **Testing** *(do **NOT** click "Publish app" — keeping it in **Testing** blocks every other Google account)*.
+   - Scroll to **Test users**, click **+ Add users**, add **ONLY your own Gmail address**, and click **Save**.
 
-### 3. Create Your Client ID & API Key
-1. Go to **APIs & Services > Credentials > + Create Credentials > OAuth client ID**:
-   - Application type: **Web application**
-   - **Authorized JavaScript origins**: add `https://natureworldusa-crypto.github.io` (and `http://localhost:8080` if testing locally)
-   - Copy the **Client ID** (`...apps.googleusercontent.com`).
-2. Go to **Credentials > + Create Credentials > API key**:
-   - Click **Edit API key**, restrict it by **HTTP referrers** to `https://natureworldusa-crypto.github.io/*` (and `http://localhost:8080/*` if testing locally), and restrict APIs to **Google Picker API**.
-   - Copy the **API Key**.
+### 3. Create Your OAuth Client ID & Restricted API Key
+1. **Create the OAuth Client ID:**
+   - In the left sidebar under **Google Auth Platform**, click **Clients** (or go to **APIs & Services > Credentials > + Create Credentials > OAuth client ID**).
+   - Click **+ Create client** and set:
+     - **Application type:** `Web application`
+     - **Name:** `DailyPay Web`
+     - **Authorized JavaScript origins:** Click **+ Add URI** and add `https://natureworldusa-crypto.github.io` *(add `http://localhost:8080` as well if testing locally — no trailing slash `/`)*
+   - Click **Create** and copy the generated **Client ID** (`...apps.googleusercontent.com`).
+2. **Create and Restrict the API Key (for the Sheet Picker popup):**
+   - Go to **APIs & Services > Credentials**, click **+ Create Credentials > API key**, and copy the key (`AIzaSy...`).
+   - Click **Edit API key** (or click the key name):
+     - **Application restrictions:** Select **Websites** > **+ Add** > enter `https://natureworldusa-crypto.github.io/*` *(and `http://localhost:8080/*` if testing locally)*.
+     - **API restrictions:** Select **Restrict key**, click the **Select APIs** dropdown, search for `Picker`, check **Google Picker API** only, and click **OK**.
+   - Click **Save**.
 
 ### 4. Sign In & Pick Your Existing Google Sheet
-1. Open your DailyPay webpage.
-2. Paste your **Google OAuth Client ID** and **API Key** into the **First-Time Browser Setup** box and click **Save Google Setup** *(saved only in your browser, never on GitHub)*.
-3. Click **Sign in with Google** and log in with your Gmail.
-4. Click **Select Existing Google Sheet** and pick your existing `DailyPay Tracker` sheet. DailyPay automatically ensures the `WorkHours` tab and columns exist and syncs your shifts!
+1. Open your DailyPay webpage (`Ctrl + F5` to hard refresh if needed).
+2. In **First-Time Browser Setup**, paste your **Google OAuth Client ID** and **Google Cloud API Key**, then click **Save Google Setup** *(saved only in this browser, never on GitHub)*.
+3. Click **Sign in with Google** and log in with your Gmail *(if Google displays a "Google hasn't verified this app" screen because it's in private Testing mode, click **Continue**)*.
+4. Click **Select Existing Google Sheet** and pick your existing `DailyPay Tracker` sheet. DailyPay will automatically ensure the `WorkHours` tab/columns exist and sync your shifts!
 
 > **Important:** If you previously deployed `google-apps-script/Code.gs`, open your Google Sheet > **Extensions > Apps Script > Deploy > Manage deployments** and **Archive** the old Web App deployment so no public webhook URL remains active.
 
@@ -102,7 +113,7 @@ DailyPay talks directly to **Google Sheets** using your own Google account login
 
 ## 🗂️ Google Sheet Columns Created Automatically
 
-When the script runs, it creates a formatted sheet called `WorkHours` with the following columns:
+When DailyPay connects to your spreadsheet, it uses (or creates) a formatted `WorkHours` tab with the following columns:
 
 | Column | Header | Description |
 |---|---|---|
