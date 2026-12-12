@@ -599,7 +599,7 @@ class DailyPayApp {
     // Re-render charts with slight delay if entering dashboard tab to recalculate canvas size
     if (tabName === "dashboard") {
       setTimeout(() => {
-        window.dashboardManager.renderCharts(window.dataStore.records);
+        window.dashboardManager.renderCharts(window.dashboardManager.getFilteredDashboardRecords());
       }, 60);
     }
 
@@ -863,6 +863,57 @@ class DailyPayApp {
     if (monthFilter) {
       monthFilter.addEventListener("change", () => this.renderFullHistoryTable());
     }
+
+    // Date range filter in Dashboard & Metrics tab
+    this.bindDashboardDateFilters();
+  }
+
+  bindDashboardDateFilters() {
+    const startInput = document.getElementById("dashboardStartDate");
+    const endInput = document.getElementById("dashboardEndDate");
+    const clearBtn = document.getElementById("dashboardClearFilterBtn");
+    const presetBtns = document.querySelectorAll(".dashboard-range-preset");
+
+    const applyInputs = () => {
+      window.dashboardManager.setDateFilter(
+        startInput?.value || "",
+        endInput?.value || ""
+      );
+    };
+
+    if (startInput) {
+      startInput.addEventListener("change", applyInputs);
+    }
+    if (endInput) {
+      endInput.addEventListener("change", applyInputs);
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        window.dashboardManager.clearDateFilter();
+      });
+    }
+
+    presetBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const range = btn.getAttribute("data-range");
+        const today = new Date();
+        const endStr = this.formatDateToLocalYMD(today);
+        let startDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+        if (range === "7d") {
+          startDate.setDate(startDate.getDate() - 6);
+        } else if (range === "14d") {
+          startDate.setDate(startDate.getDate() - 13);
+        } else if (range === "month") {
+          startDate = new Date(today.getFullYear(), today.getMonth(), 1);
+        }
+
+        const startStr = this.formatDateToLocalYMD(startDate);
+        if (startInput) startInput.value = startStr;
+        if (endInput) endInput.value = endStr;
+        window.dashboardManager.setDateFilter(startStr, endStr);
+      });
+    });
   }
 
   loadSettingsIntoUI() {

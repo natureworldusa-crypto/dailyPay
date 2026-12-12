@@ -35,7 +35,7 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="css/styles.css?v=20261212-2">
+  <link rel="stylesheet" href="css/styles.css?v=20261212-3">
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen selection:bg-blue-600 selection:text-white flex flex-col">
 
@@ -458,7 +458,56 @@
     <!-- TAB 2: DASHBOARD & METRICS                                        -->
     <!-- ================================================================= -->
     <div id="tab-dashboard" class="tab-pane hidden space-y-6">
-      
+
+      <!-- Dashboard Date Range Filter Bar -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-white">Dashboard & Metrics</h2>
+              <span id="dashboardFilterBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                All Dates
+              </span>
+            </div>
+            <p id="dashboardFilterSummary" class="text-xs text-slate-400 mt-0.5">
+              Select a date range to filter KPI metrics, charts, and shifts.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-end gap-2.5">
+            <div>
+              <label for="dashboardStartDate" class="block text-[11px] font-semibold text-slate-400 mb-1">From Date</label>
+              <input type="date" id="dashboardStartDate"
+                     class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-blue-500">
+            </div>
+            <div>
+              <label for="dashboardEndDate" class="block text-[11px] font-semibold text-slate-400 mb-1">To Date</label>
+              <input type="date" id="dashboardEndDate"
+                     class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-blue-500">
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-range="7d"
+                      class="dashboard-range-preset px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-semibold transition-colors">
+                Last 7D
+              </button>
+              <button type="button" data-range="14d"
+                      class="dashboard-range-preset px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-semibold transition-colors">
+                Last 14D
+              </button>
+              <button type="button" data-range="month"
+                      class="dashboard-range-preset px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-semibold transition-colors">
+                This Month
+              </button>
+              <button type="button" id="dashboardClearFilterBtn"
+                      class="hidden px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-semibold transition-colors">
+                ✕ Clear
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Top 4 KPI Metrics -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
@@ -512,7 +561,7 @@
           <div class="flex items-center justify-between mb-4">
             <div>
               <h3 class="text-base font-bold text-white">Daily Earnings (Gross vs Net)</h3>
-              <p class="text-xs text-slate-400">Showing last 14 logged shifts</p>
+              <p id="earningsTrendSubtitle" class="text-xs text-slate-400">Showing last 14 logged shifts</p>
             </div>
             <span class="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full">
               Columbus, OH Deductions Applied
@@ -543,7 +592,7 @@
         <div class="flex items-center justify-between mb-4">
           <div>
             <h3 class="text-base font-bold text-white">Hours Worked Timeline</h3>
-            <p class="text-xs text-slate-400">Recent daily work duration</p>
+            <p id="hoursChartSubtitle" class="text-xs text-slate-400">Recent daily work duration</p>
           </div>
         </div>
         <div class="h-48 relative">
@@ -555,8 +604,8 @@
       <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
         <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
           <div>
-            <h3 class="text-base font-bold text-white">Recent Logged Shifts</h3>
-            <p class="text-xs text-slate-400">Click Edit to modify or upsert any day</p>
+            <h3 id="recentShiftsTitle" class="text-base font-bold text-white">Recent Logged Shifts</h3>
+            <p id="recentShiftsSubtitle" class="text-xs text-slate-400">Click Edit to modify or upsert any day</p>
           </div>
           <button onclick="window.app.switchTab('history')" class="text-xs font-semibold text-blue-400 hover:text-blue-300">
             View All Shifts &rarr;
@@ -983,11 +1032,11 @@
   </div>
 
   <!-- Scripts -->
-  <script src="js/tax.js?v=20261212-2"></script>
-  <script src="js/storage.js?v=20261212-2"></script>
-  <script src="js/auth.js?v=20261212-2"></script>
-  <script src="js/sheets.js?v=20261212-2"></script>
-  <script src="js/dashboard.js?v=20261212-2"></script>
-  <script src="js/app.js?v=20261212-2"></script>
+  <script src="js/tax.js?v=20261212-3"></script>
+  <script src="js/storage.js?v=20261212-3"></script>
+  <script src="js/auth.js?v=20261212-3"></script>
+  <script src="js/sheets.js?v=20261212-3"></script>
+  <script src="js/dashboard.js?v=20261212-3"></script>
+  <script src="js/app.js?v=20261212-3"></script>
 </body>
 </html>
