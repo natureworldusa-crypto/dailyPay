@@ -102,7 +102,7 @@
 
   <!-- Header / Navbar -->
   <header id="appHeader" class="hidden sticky top-0 z-40 bg-slate-950/80 backdrop-blur-md border-b border-slate-800/80">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
       
       <!-- Logo & App Name -->
       <div class="flex items-center gap-3">
@@ -118,12 +118,46 @@
         </div>
       </div>
 
-      <!-- User Profile & Sign Out -->
-      <div class="flex items-center gap-2 sm:gap-3">
+      <!-- Google Sheet Sync Controls, Settings & User Profile -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Sync Status Badge -->
+        <button id="openSettingsBtnFromBadge" type="button" onclick="document.getElementById('openSettingsBtn').click()"
+                class="hidden md:flex items-center transition-transform hover:scale-[1.02]">
+          <div id="syncStatusBadge"
+               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20 cursor-pointer"
+               title="Sign in with Google or open Settings (⚙️) to link your DailyPay Tracker sheet.">
+            <span id="syncStatusIcon" class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+            <span id="syncStatusText" class="font-semibold">Not Linked</span>
+            <span id="syncStatusSubtext" class="hidden xl:inline text-[11px] opacity-80"></span>
+          </div>
+        </button>
+
+        <!-- Pull from Sheet Button -->
+        <button type="button" onclick="window.app.pullFromSheet()"
+                class="btn-sheet-pull inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-sm">
+          <span class="hidden lg:inline">⬇️ Pull from Sheet</span>
+          <span class="lg:hidden">⬇️ Pull</span>
+        </button>
+
+        <!-- Push to Sheet Button -->
+        <button type="button" onclick="window.app.pushToSheet()"
+                class="btn-sheet-push inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-sm">
+          <span class="hidden lg:inline">⬆️ Push to Sheet</span>
+          <span class="lg:hidden">⬆️ Push</span>
+        </button>
+
+        <!-- Settings Modal Button -->
+        <button type="button" id="openSettingsBtn"
+                class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition-colors"
+                title="Settings & Google Sheet Sync">
+          <span>⚙️</span>
+          <span class="hidden lg:inline">Settings</span>
+        </button>
+
         <!-- Authenticated User Pill & Sign Out -->
         <div id="userProfileBadge" class="hidden flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-xl bg-slate-900 border border-slate-800">
           <img id="userAvatarImg" src="" alt="Profile" class="hidden w-6 h-6 rounded-full border border-slate-700">
-          <div class="hidden lg:block leading-tight">
+          <div class="hidden 2xl:block leading-tight">
             <p id="userDisplayName" class="text-[11px] font-bold text-white max-w-[110px] truncate"></p>
             <p id="userDisplayEmail" class="text-[10px] text-slate-400 max-w-[110px] truncate"></p>
           </div>
@@ -164,38 +198,6 @@
 
   <!-- Main Content Container -->
   <main id="appMain" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-
-    <!-- Google Sheet Live Sync Center Bar (Prominent at top of page) -->
-    <div id="mainSyncBar" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-lg shadow-md shrink-0">
-          📊
-        </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h2 class="text-sm font-bold text-white">Google Sheet Sync Center</h2>
-            <span id="mainSyncStatusTag" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
-              Not Connected
-            </span>
-          </div>
-          <p id="mainSyncSubtext" class="text-xs text-slate-400 mt-0.5">
-            Click Settings (⚙️) to link your Google Sheet. Once linked, all shifts automatically upsert by date!
-          </p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2 shrink-0">
-        <button type="button" onclick="window.app.pullFromSheet()" class="btn-sheet-pull px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5">
-          <span>⬇️ Pull from Sheet</span>
-        </button>
-        <button type="button" onclick="window.app.pushToSheet()" class="btn-sheet-push px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5">
-          <span>⬆️ Push to Sheet</span>
-        </button>
-        <button type="button" id="openSettingsBtn" title="Settings & Google Sheet Sync" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-semibold transition-colors">
-          ⚙️ Settings
-        </button>
-      </div>
-    </div>
 
     <!-- ================================================================= -->
     <!-- TAB 1: SHIFT TRACKER & HOURS ENTRY FORM                           -->
