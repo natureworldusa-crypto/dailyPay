@@ -366,11 +366,13 @@ class AuthManager {
     const appHeader = document.getElementById("appHeader");
     const appMain = document.getElementById("appMain");
     const appFooter = document.getElementById("appFooter");
+    const appBottomNav = document.getElementById("appBottomNav");
 
     if (gate) gate.classList.remove("hidden");
     if (appHeader) appHeader.classList.add("hidden");
     if (appMain) appMain.classList.add("hidden");
     if (appFooter) appFooter.classList.add("hidden");
+    if (appBottomNav) appBottomNav.classList.add("hidden");
   }
 
   showAppShell() {
@@ -378,11 +380,13 @@ class AuthManager {
     const appHeader = document.getElementById("appHeader");
     const appMain = document.getElementById("appMain");
     const appFooter = document.getElementById("appFooter");
+    const appBottomNav = document.getElementById("appBottomNav");
 
     if (gate) gate.classList.add("hidden");
     if (appHeader) appHeader.classList.remove("hidden");
     if (appMain) appMain.classList.remove("hidden");
     if (appFooter) appFooter.classList.remove("hidden");
+    if (appBottomNav) appBottomNav.classList.remove("hidden");
 
     this.renderUserProfile();
   }

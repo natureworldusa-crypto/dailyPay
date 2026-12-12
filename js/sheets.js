@@ -530,10 +530,12 @@ class GoogleSheetsClient {
 
     const sheetName = this.getSpreadsheetName();
 
+    const badgeBase = "inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium cursor-pointer max-w-full truncate";
+
     if (!this.isConnected()) {
       const msg = "Sign in with Google or open Settings (⚙️) to link your DailyPay Tracker sheet.";
       if (badge) {
-        badge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20 cursor-pointer";
+        badge.className = `${badgeBase} bg-amber-500/10 text-amber-400 border border-amber-500/20`;
         badge.title = msg;
       }
       if (text) text.textContent = "Not Linked";
@@ -546,7 +548,7 @@ class GoogleSheetsClient {
       case "syncing": {
         const msg = `Communicating directly with "${sheetName}"...`;
         if (badge) {
-          badge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20 cursor-pointer animate-pulse";
+          badge.className = `${badgeBase} bg-blue-500/10 text-blue-400 border border-blue-500/20 animate-pulse`;
           badge.title = msg;
         }
         if (text) text.textContent = "Syncing...";
@@ -558,7 +560,7 @@ class GoogleSheetsClient {
         const checked = this.lastSyncTime ? this.lastSyncTime.toLocaleTimeString() : "Just now";
         const msg = `Connected directly to "${sheetName}" via your Google account. Checked: ${checked}`;
         if (badge) {
-          badge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 cursor-pointer";
+          badge.className = `${badgeBase} bg-emerald-500/10 text-emerald-400 border border-emerald-500/20`;
           badge.title = msg;
         }
         if (text) text.textContent = "Private Google Sync";
@@ -569,7 +571,7 @@ class GoogleSheetsClient {
       case "error": {
         const msg = "Unable to reach Google Sheet. Check your connection or sign in again.";
         if (badge) {
-          badge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20 cursor-pointer";
+          badge.className = `${badgeBase} bg-rose-500/10 text-rose-400 border border-rose-500/20`;
           badge.title = msg;
         }
         if (text) text.textContent = "Sync Error";
@@ -580,7 +582,7 @@ class GoogleSheetsClient {
       default: {
         const msg = `All shifts automatically upsert by date into "${sheetName}".`;
         if (badge) {
-          badge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 cursor-pointer";
+          badge.className = `${badgeBase} bg-emerald-500/10 text-emerald-400 border border-emerald-500/20`;
           badge.title = msg;
         }
         if (text) text.textContent = `Connected: ${sheetName}`;
