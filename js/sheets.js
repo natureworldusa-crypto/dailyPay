@@ -512,18 +512,12 @@ class GoogleSheetsClient {
    * Update UI status badge for sync state
    */
   updateStatusBadge(status) {
-    const badge = document.getElementById("syncStatusBadge");
-    const text = document.getElementById("syncStatusText");
-    const icon = document.getElementById("syncStatusIcon");
     const mainTag = document.getElementById("mainSyncStatusTag");
     const mainSub = document.getElementById("mainSyncSubtext");
 
     const sheetName = this.getSpreadsheetName();
 
     if (!this.isConnected()) {
-      if (badge) badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20";
-      if (text) text.textContent = "Google Sheet: Not Linked";
-      if (icon) icon.className = "w-2 h-2 rounded-full bg-amber-500";
       if (mainTag) {
         mainTag.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20";
         mainTag.textContent = "Not Linked";
@@ -534,8 +528,6 @@ class GoogleSheetsClient {
 
     switch (status) {
       case "syncing":
-        if (badge) badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-500/10 text-blue-500 border border-blue-500/20 animate-pulse";
-        if (text) text.textContent = "Syncing with Google Sheet...";
         if (mainTag) {
           mainTag.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 animate-pulse";
           mainTag.textContent = "Syncing...";
@@ -543,9 +535,6 @@ class GoogleSheetsClient {
         if (mainSub) mainSub.textContent = `Communicating directly with "${sheetName}"...`;
         break;
       case "synced":
-        if (badge) badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-500 border border-emerald-500/20";
-        if (text) text.textContent = `Synced: ${sheetName}`;
-        if (icon) icon.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
         if (mainTag) {
           mainTag.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
           mainTag.textContent = "Private Google Sync";
@@ -553,9 +542,6 @@ class GoogleSheetsClient {
         if (mainSub) mainSub.textContent = `Connected directly to "${sheetName}" via your Google account. Checked: ${this.lastSyncTime ? this.lastSyncTime.toLocaleTimeString() : "Just now"}`;
         break;
       case "error":
-        if (badge) badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-500 border border-rose-500/20";
-        if (text) text.textContent = "Sync error (saved locally)";
-        if (icon) icon.className = "w-2 h-2 rounded-full bg-rose-500";
         if (mainTag) {
           mainTag.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20";
           mainTag.textContent = "Sync Error";
@@ -563,9 +549,6 @@ class GoogleSheetsClient {
         if (mainSub) mainSub.textContent = "Unable to reach Google Sheet. Check your connection or sign in again.";
         break;
       default:
-        if (badge) badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-500 border border-emerald-500/20";
-        if (text) text.textContent = `Connected: ${sheetName}`;
-        if (icon) icon.className = "w-2 h-2 rounded-full bg-emerald-500";
         if (mainTag) {
           mainTag.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
           mainTag.textContent = "Connected ✓";
