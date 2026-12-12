@@ -14,6 +14,104 @@ class DashboardManager {
     this.hoursChart = null;
     this.currentViewMode = "overview"; // "overview" | "monthly" | "biweekly"
     this.selectedMonth = null;
+    this.startDate = "";
+    this.endDate = "";
+  }
+
+  /**
+   * Set active date range filter for Dashboard & Metrics tab
+   */
+  setDateFilter(startDate, endDate) {
+    this.startDate = (startDate || "").trim();
+    this.endDate = (endDate || "").trim();
+    this.renderDashboardOnly();
+  }
+
+  /**
+   * Clear active date range filter for Dashboard & Metrics tab
+   */
+  clearDateFilter() {
+    this.startDate = "";
+    this.endDate = "";
+    const startInput = document.getElementById("dashboardStartDate");
+    const endInput = document.getElementById("dashboardEndDate");
+    if (startInput) startInput.value = "";
+    if (endInput) endInput.value = "";
+    this.renderDashboardOnly();
+  }
+
+  hasDateFilter() {
+    return Boolean(this.startDate || this.endDate);
+  }
+
+  getFilteredDashboardRecords(records = window.dataStore.records) {
+    if (!this.hasDateFilter()) return records;
+    return records.filter(r => {
+      if (!r.date) return false;
+      if (this.startDate && r.date < this.startDate) return false;
+      if (this.endDate && r.date > this.endDate) return false;
+      return true;
+    });
+  }
+
+  updateDashboardFilterUI(filteredCount, totalCount) {
+    const badge = document.getElementById("dashboardFilterBadge");
+    const summary = document.getElementById("dashboardFilterSummary");
+    const clearBtn = document.getElementById("dashboardClearFilterBtn");
+    const isFiltered = this.hasDateFilter();
+
+    if (clearBtn) {
+      clearBtn.classList.toggle("hidden", !isFiltered);
+    }
+
+    if (!isFiltered) {
+      if (badge) {
+        badge.className = "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700";
+        badge.textContent = "All Dates";
+      }
+      if (summary) {
+        summary.className = "text-xs text-slate-400 mt-0.5";
+        summary.textContent = `Showing all ${totalCount} logged shifts. Select a date range to filter.`;
+      }
+      return;
+    }
+
+    const isInverted = Boolean(this.startDate && this.endDate && this.startDate > this.endDate);
+    let rangeLabel = "";
+    if (this.startDate && this.endDate) {
+      rangeLabel = `${this.startDate} → ${this.endDate}`;
+    } else if (this.startDate) {
+      rangeLabel = `From ${this.startDate}`;
+    } else {
+      rangeLabel = `Until ${this.endDate}`;
+    }
+
+    if (badge) {
+      badge.className = isInverted
+        ? "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20"
+        : "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20";
+      badge.textContent = rangeLabel;
+    }
+    if (summary) {
+      if (isInverted) {
+        summary.className = "text-xs text-amber-400 mt-0.5";
+        summary.textContent = "From Date is after To Date — adjust your range to view matching shifts.";
+      } else {
+        summary.className = "text-xs text-blue-300 mt-0.5";
+        summary.textContent = `Showing ${filteredCount} of ${totalCount} shifts in selected date range.`;
+      }
+    }
+  }
+
+  /**
+   * Render only the Dashboard & Metrics tab with active date range filter
+   */
+  renderDashboardOnly(records = window.dataStore.records) {
+    const filtered = this.getFilteredDashboardRecords(records);
+    this.updateDashboardFilterUI(filtered.length, records.length);
+    this.renderTopMetrics(filtered);
+    this.renderCharts(filtered);
+    this.renderRecentShiftsTable(filtered);
   }
 
   /**
@@ -21,11 +119,9 @@ class DashboardManager {
    */
   render() {
     const records = window.dataStore.records;
-    this.renderTopMetrics(records);
+    this.renderDashboardOnly(records);
     this.renderMonthlySection(records);
     this.renderBiWeeklySection(records);
-    this.renderCharts(records);
-    this.renderRecentShiftsTable(records);
   }
 
   /**
@@ -391,8 +487,16 @@ class DashboardManager {
     const ctx = document.getElementById("earningsTrendChart");
     if (!ctx) return;
 
-    // Take last 14 logged shifts in chronological order
-    const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
+    const isFiltered = this.hasDateFilter();
+    const sortedAsc = [...records].sort((a, b) => a.date.localeCompare(b.date));
+    // Show all shifts inside an active date range filter; otherwise show last 14 shifts
+    const sorted = isFiltered ? sortedAsc : sortedAsc.slice(-14);
+    this.setText(
+      "earningsTrendSubtitle",
+      isFiltered
+        ? `Showing ${sorted.length} shifts in selected range`
+        : "Showing last 14 logged shifts"
+    );
     const labels = sorted.map(r => r.date.slice(5)); // "MM-DD"
     const grossData = sorted.map(r => r.grossPay);
     const netData = sorted.map(r => r.netPay);
@@ -592,7 +696,15 @@ class DashboardManager {
     const ctx = document.getElementById("hoursChart");
     if (!ctx) return;
 
-    const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
+    const isFiltered = this.hasDateFilter();
+    const sortedAsc = [...records].sort((a, b) => a.date.localeCompare(b.date));
+    const sorted = isFiltered ? sortedAsc : sortedAsc.slice(-14);
+    this.setText(
+      "hoursChartSubtitle",
+      isFiltered
+        ? `Work duration for ${sorted.length} shifts in selected range`
+        : "Recent daily work duration"
+    );
     const labels = sorted.map(r => r.date.slice(5));
     const hoursData = sorted.map(r => r.totalHours);
 
@@ -686,13 +798,25 @@ class DashboardManager {
     const tbody = document.getElementById("recentShiftsTableBody");
     if (!tbody) return;
 
+    const isFiltered = this.hasDateFilter();
+    this.setText("recentShiftsTitle", isFiltered ? "Shifts in Selected Range" : "Recent Logged Shifts");
+    this.setText(
+      "recentShiftsSubtitle",
+      isFiltered
+        ? `Showing ${records.length} matching shifts (click Edit to modify)`
+        : "Click Edit to modify or upsert any day"
+    );
+
     if (records.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500">No shifts logged yet.</td></tr>`;
+      const emptyMsg = isFiltered
+        ? "No shifts match the selected date range."
+        : "No shifts logged yet.";
+      tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500">${emptyMsg}</td></tr>`;
       return;
     }
 
-    // Top 8 records
-    const recent = records.slice(0, 8);
+    // Show all matching shifts when date filter is active; otherwise top 8
+    const recent = isFiltered ? records : records.slice(0, 8);
 
     tbody.innerHTML = recent.map(r => {
       const calc = window.taxEngine.calculate(r.totalHours, r.hourlyRate);
