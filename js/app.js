@@ -290,6 +290,11 @@ class DailyPayApp {
     this.setText("previewNet", window.taxEngine.formatCurrency(calc.netPay));
     this.setText("previewEffectiveRate", hours > 0 ? `${calc.effectiveTaxRate}% effective tax` : "0.0% tax");
     this.setText("previewNetPerHour", hours > 0 ? `${window.taxEngine.formatCurrency(calc.effectiveHourlyTakeHome)}/hr net` : "$0.00/hr net");
+
+    // Update Mobile Live Summary Pill
+    this.setText("mobilePreviewHours", `${hours.toFixed(2)} hrs • $${rate.toFixed(2)}/hr`);
+    this.setText("mobilePreviewNet", window.taxEngine.formatCurrency(calc.netPay));
+    this.setText("mobilePreviewGross", `Gross: ${window.taxEngine.formatCurrency(calc.grossPay)}`);
   }
 
   /**
@@ -603,6 +608,11 @@ class DailyPayApp {
       }, 60);
     }
 
+    // Scroll to top on mobile when switching tabs so content starts cleanly below header
+    if (window.innerWidth < 768) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
     // Silently check Google Sheet for updates or deletions whenever user switches tabs
     this.syncRealtime();
   }
@@ -641,6 +651,13 @@ class DailyPayApp {
     if (countBadge) {
       countBadge.textContent = `${filtered.length} of ${records.length} shifts`;
     }
+
+    window.dashboardManager.renderShiftMobileCards(
+      "fullHistoryMobileCards",
+      filtered,
+      "No shifts logged yet. Enter your first shift on the Log Shift tab!",
+      true
+    );
 
     if (filtered.length === 0) {
       tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-500">No shifts logged yet. Enter your first shift on the Log Shift tab!</td></tr>`;
@@ -874,7 +891,20 @@ class DailyPayApp {
     const clearBtn = document.getElementById("dashboardClearFilterBtn");
     const presetBtns = document.querySelectorAll(".dashboard-range-preset");
 
+    const setPresetActive = (activeBtn = null) => {
+      presetBtns.forEach(b => {
+        const isActive = b === activeBtn;
+        b.classList.toggle("bg-blue-600", isActive);
+        b.classList.toggle("text-white", isActive);
+        b.classList.toggle("border-blue-500", isActive);
+        b.classList.toggle("bg-slate-800/90", !isActive);
+        b.classList.toggle("text-slate-300", !isActive);
+        b.classList.toggle("border-slate-700/80", !isActive);
+      });
+    };
+
     const applyInputs = () => {
+      setPresetActive(null);
       window.dashboardManager.setDateFilter(
         startInput?.value || "",
         endInput?.value || ""
@@ -889,6 +919,7 @@ class DailyPayApp {
     }
     if (clearBtn) {
       clearBtn.addEventListener("click", () => {
+        setPresetActive(null);
         window.dashboardManager.clearDateFilter();
       });
     }
@@ -911,6 +942,7 @@ class DailyPayApp {
         const startStr = this.formatDateToLocalYMD(startDate);
         if (startInput) startInput.value = startStr;
         if (endInput) endInput.value = endStr;
+        setPresetActive(btn);
         window.dashboardManager.setDateFilter(startStr, endStr);
       });
     });
@@ -939,6 +971,7 @@ class DailyPayApp {
     if (columbusRateInput) columbusRateInput.value = (taxConfig.columbusCityTaxRate * 100).toFixed(2);
     if (hourlyRateInput) hourlyRateInput.value = (taxConfig.hourlyRate || 12).toFixed(2);
     if (ficaExemptInput) ficaExemptInput.checked = taxConfig.isFicaExempt || false;
+    this.setText("headerRateBadge", `$${(taxConfig.hourlyRate || 12).toFixed(2)}/hr`);
   }
 
   renderAllViews() {

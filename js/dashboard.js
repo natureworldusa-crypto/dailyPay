@@ -155,7 +155,7 @@ class DashboardManager {
     this.setText("metricShiftCount", `${shiftCount} logged shifts`);
     this.setText("metricAvgShift", `${avgHoursPerShift.toFixed(1)} hrs / shift`);
     this.setText("metricNetRate", `${window.taxEngine.formatCurrency(effectiveNetRate)}/hr net`);
-    this.setText("metricColumbusTaxSub", `Incl. ${window.taxEngine.formatCurrency(columbusCityTaxTotal)} Columbus 2.5% tax`);
+    this.setText("metricColumbusTaxSub", `Columbus 2.5%: ${window.taxEngine.formatCurrency(columbusCityTaxTotal)}`);
   }
 
   /**
@@ -225,35 +225,35 @@ class DashboardManager {
     }
 
     container.innerHTML = monthlyGroups.map(group => `
-      <div class="bg-slate-900/80 backdrop-blur-sm border border-slate-800/80 rounded-2xl p-6 transition-all hover:border-slate-700 hover:shadow-xl hover:shadow-blue-950/20">
-        <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
+      <div class="surface-card rounded-2xl p-4 sm:p-6 transition-all hover:border-slate-700/80 hover:shadow-xl hover:shadow-blue-950/20">
+        <div class="flex flex-wrap items-start sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-800/80">
           <div>
-            <span class="text-xs font-semibold tracking-wider uppercase text-blue-400">Monthly Period</span>
-            <h3 class="text-xl font-bold text-white flex items-center gap-2">
+            <span class="text-[11px] font-semibold tracking-wider uppercase text-blue-400">Monthly Period</span>
+            <h3 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
               ${group.label}
             </h3>
           </div>
-          <span class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+          <span class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20 shrink-0">
             ${group.records.length} shifts
           </span>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-          <div class="bg-slate-800/50 rounded-xl p-3">
-            <span class="text-xs text-slate-400 block mb-1">Total Hours</span>
-            <span class="text-lg font-bold text-white">${group.totalHours.toFixed(2)} hrs</span>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mb-4 sm:mb-5">
+          <div class="bg-slate-800/45 rounded-xl p-3">
+            <span class="text-[11px] text-slate-400 block mb-1">Total Hours</span>
+            <span class="text-base sm:text-lg font-bold text-white font-mono block">${group.totalHours.toFixed(2)} hrs</span>
           </div>
-          <div class="bg-slate-800/50 rounded-xl p-3">
-            <span class="text-xs text-slate-400 block mb-1">Gross Earnings</span>
-            <span class="text-lg font-bold text-slate-200">${window.taxEngine.formatCurrency(group.grossPay)}</span>
+          <div class="bg-slate-800/45 rounded-xl p-3">
+            <span class="text-[11px] text-slate-400 block mb-1">Gross Earnings</span>
+            <span class="text-base sm:text-lg font-bold text-slate-200 font-mono block">${window.taxEngine.formatCurrency(group.grossPay)}</span>
           </div>
-          <div class="bg-rose-950/20 border border-rose-900/30 rounded-xl p-3">
-            <span class="text-xs text-rose-400 block mb-1">Columbus & Taxes</span>
-            <span class="text-lg font-bold text-rose-400">-${window.taxEngine.formatCurrency(group.taxAmount)}</span>
+          <div class="bg-rose-950/25 border border-rose-900/30 rounded-xl p-3">
+            <span class="text-[11px] text-rose-400 block mb-1">Columbus & Taxes</span>
+            <span class="text-base sm:text-lg font-bold text-rose-400 font-mono block">-${window.taxEngine.formatCurrency(group.taxAmount)}</span>
           </div>
-          <div class="bg-emerald-950/20 border border-emerald-900/30 rounded-xl p-3">
-            <span class="text-xs text-emerald-400 block mb-1">Net Take-Home</span>
-            <span class="text-xl font-black text-emerald-400">${window.taxEngine.formatCurrency(group.netPay)}</span>
+          <div class="bg-emerald-950/25 border border-emerald-800/40 rounded-xl p-3">
+            <span class="text-[11px] text-emerald-400 block mb-1">Net Take-Home</span>
+            <span class="text-lg sm:text-xl font-black text-emerald-400 font-mono block">${window.taxEngine.formatCurrency(group.netPay)}</span>
           </div>
         </div>
 
@@ -263,7 +263,7 @@ class DashboardManager {
             <span>Columbus, OH Tax Breakdown:</span>
             <span class="text-slate-300 font-semibold">${((group.taxAmount / (group.grossPay || 1)) * 100).toFixed(1)}% total</span>
           </div>
-          <div class="grid grid-cols-2 gap-2 text-slate-300">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-300">
             <div class="flex justify-between">
               <span class="text-slate-400">Columbus City (2.5%):</span>
               <span class="font-mono text-rose-300">-${window.taxEngine.formatCurrency(group.taxes.columbusCity)}</span>
@@ -283,10 +283,10 @@ class DashboardManager {
           </div>
         </div>
 
-        <div class="flex items-center justify-between text-xs text-slate-400 pt-1">
-          <span>Effective rate: ${(group.netPay / (group.totalHours || 1)).toFixed(2)}/hr net</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 pt-1">
+          <span class="font-mono">Effective rate: $${(group.netPay / (group.totalHours || 1)).toFixed(2)}/hr net</span>
           <button onclick="window.dashboardManager.viewMonthDetails('${group.key}')" 
-                  class="text-blue-400 hover:text-blue-300 font-medium inline-flex items-center gap-1 transition-colors">
+                  class="px-3 py-1.5 min-h-[36px] rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 hover:text-blue-300 font-semibold inline-flex items-center gap-1 transition-colors border border-blue-500/20">
             <span>View Month Shifts</span> &rarr;
           </button>
         </div>
@@ -385,45 +385,45 @@ class DashboardManager {
     }
 
     container.innerHTML = periods.map(period => `
-      <div class="relative bg-gradient-to-br from-slate-900/90 to-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-2xl p-6 transition-all hover:border-emerald-500/40 hover:shadow-xl hover:shadow-emerald-950/20">
+      <div class="relative surface-card rounded-2xl p-4 sm:p-6 transition-all hover:border-emerald-500/40 hover:shadow-xl hover:shadow-emerald-950/20">
         ${period.isCurrent ? `
-          <div class="absolute -top-3 right-6 bg-emerald-500 text-slate-950 text-xs font-black px-3 py-0.5 rounded-full uppercase tracking-wider shadow-lg">
+          <div class="absolute -top-3 right-4 sm:right-6 bg-emerald-500 text-slate-950 text-[10px] sm:text-xs font-black px-3 py-0.5 rounded-full uppercase tracking-wider shadow-lg">
             Current Pay Cycle
           </div>
         ` : ''}
 
-        <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
-          <div>
-            <span class="text-xs font-semibold tracking-wider uppercase text-emerald-400 flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <div class="flex flex-wrap items-start sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-800/80">
+          <div class="min-w-0">
+            <span class="text-[11px] font-semibold tracking-wider uppercase text-emerald-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
               Every 2 Weeks Pay Period
             </span>
-            <h3 class="text-lg font-bold text-white mt-1">
+            <h3 class="text-base sm:text-lg font-bold text-white mt-1">
               ${period.label}
             </h3>
           </div>
-          <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300">
+          <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 shrink-0">
             ${period.records.length} shifts
           </span>
         </div>
 
         <!-- Paycheck Highlights -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-          <div class="bg-slate-800/50 rounded-xl p-3">
-            <span class="text-xs text-slate-400 block mb-1">Pay Period Hours</span>
-            <span class="text-lg font-bold text-white">${period.totalHours.toFixed(2)} hrs</span>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mb-4 sm:mb-5">
+          <div class="bg-slate-800/45 rounded-xl p-3">
+            <span class="text-[11px] text-slate-400 block mb-1">Period Hours</span>
+            <span class="text-base sm:text-lg font-bold text-white font-mono block">${period.totalHours.toFixed(2)} hrs</span>
           </div>
-          <div class="bg-slate-800/50 rounded-xl p-3">
-            <span class="text-xs text-slate-400 block mb-1">Gross Earnings</span>
-            <span class="text-lg font-bold text-slate-200">${window.taxEngine.formatCurrency(period.grossPay)}</span>
+          <div class="bg-slate-800/45 rounded-xl p-3">
+            <span class="text-[11px] text-slate-400 block mb-1">Gross Earnings</span>
+            <span class="text-base sm:text-lg font-bold text-slate-200 font-mono block">${window.taxEngine.formatCurrency(period.grossPay)}</span>
           </div>
-          <div class="bg-rose-950/20 border border-rose-900/30 rounded-xl p-3">
-            <span class="text-xs text-rose-400 block mb-1">Tax Deductions</span>
-            <span class="text-lg font-bold text-rose-400">-${window.taxEngine.formatCurrency(period.taxAmount)}</span>
+          <div class="bg-rose-950/25 border border-rose-900/30 rounded-xl p-3">
+            <span class="text-[11px] text-rose-400 block mb-1">Tax Deductions</span>
+            <span class="text-base sm:text-lg font-bold text-rose-400 font-mono block">-${window.taxEngine.formatCurrency(period.taxAmount)}</span>
           </div>
           <div class="bg-emerald-950/30 border border-emerald-800/40 rounded-xl p-3">
-            <span class="text-xs text-emerald-400 block mb-1">Estimated Paycheck (Net)</span>
-            <span class="text-2xl font-black text-emerald-400">${window.taxEngine.formatCurrency(period.netPay)}</span>
+            <span class="text-[11px] text-emerald-400 block mb-1">Net Paycheck</span>
+            <span class="text-lg sm:text-xl font-black text-emerald-400 font-mono block">${window.taxEngine.formatCurrency(period.netPay)}</span>
           </div>
         </div>
 
@@ -453,13 +453,13 @@ class DashboardManager {
           </div>
         </div>
 
-        <div class="flex items-center justify-between pt-1">
-          <span class="text-xs text-slate-400">
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <span class="text-xs font-mono text-slate-400">
             Hourly Net: ${window.taxEngine.formatCurrency(period.totalHours > 0 ? (period.netPay / period.totalHours) : 0)}/hr
           </span>
           <button onclick="window.dashboardManager.generatePaystub('${period.key}')" 
-                  class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors border border-slate-700">
-            <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                  class="px-3.5 py-2 min-h-[38px] bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors border border-slate-700">
+            <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
             Print Paystub Statement
           </button>
         </div>
@@ -678,8 +678,8 @@ class DashboardManager {
         maintainAspectRatio: false,
         plugins: {
           legend: {
-            position: "right",
-            labels: { color: "#94a3b8", font: { family: "Inter, sans-serif", size: 11 }, boxWidth: 14 }
+            position: window.innerWidth < 640 ? "bottom" : "right",
+            labels: { color: "#94a3b8", font: { family: "Inter, sans-serif", size: 11 }, boxWidth: 12 }
           },
           tooltip: {
             callbacks: {
@@ -792,6 +792,62 @@ class DashboardManager {
   }
 
   /**
+   * Shared mobile shift card renderer used by Dashboard and Work History
+   */
+  renderShiftMobileCards(containerId, records, emptyMsg, showNotes = false) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    if (records.length === 0) {
+      container.innerHTML = `<div class="py-6 text-center text-xs text-slate-500">${emptyMsg}</div>`;
+      return;
+    }
+
+    container.innerHTML = records.map(r => {
+      const calc = window.taxEngine.calculate(r.totalHours, r.hourlyRate);
+      const safeNotes = r.notes
+        ? String(r.notes).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]))
+        : "";
+      return `
+        <div class="rounded-2xl bg-slate-950/70 border border-slate-800/80 p-3.5 space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-mono text-sm font-bold text-white">${r.date}</div>
+              <div class="text-xs text-slate-400 font-mono">
+                ${r.startTime || '--'} &ndash; ${r.endTime || '--'}
+                ${r.breakMinutes > 0 ? `<span class="text-slate-500">(${r.breakMinutes}m brk)</span>` : ''}
+              </div>
+            </div>
+            <button onclick="window.app.editShift('${r.date}')"
+                    class="px-3 py-1.5 min-h-[34px] text-xs font-semibold bg-blue-500/15 text-blue-400 hover:bg-blue-500/25 border border-blue-500/20 rounded-xl transition-colors">
+              Edit
+            </button>
+          </div>
+          <div class="grid grid-cols-4 gap-2 pt-2 border-t border-slate-800/60 text-xs font-mono">
+            <div>
+              <span class="block text-[10px] font-sans text-slate-500">Hours</span>
+              <span class="font-bold text-slate-200">${(r.totalHours || 0).toFixed(2)}h</span>
+            </div>
+            <div>
+              <span class="block text-[10px] font-sans text-slate-500">Gross</span>
+              <span class="font-semibold text-slate-300">${window.taxEngine.formatCurrency(calc.grossPay)}</span>
+            </div>
+            <div>
+              <span class="block text-[10px] font-sans text-slate-500">Tax</span>
+              <span class="text-rose-400">-${window.taxEngine.formatCurrency(calc.taxes.totalTax)}</span>
+            </div>
+            <div class="text-right">
+              <span class="block text-[10px] font-sans text-emerald-400/80">Net Pay</span>
+              <span class="font-black text-emerald-400">${window.taxEngine.formatCurrency(calc.netPay)}</span>
+            </div>
+          </div>
+          ${showNotes && safeNotes ? `<p class="text-[11px] text-slate-400 pt-1 border-t border-slate-800/40 truncate">${safeNotes}</p>` : ''}
+        </div>
+      `;
+    }).join("");
+  }
+
+  /**
    * Render Recent Shifts Table in the overview
    */
   renderRecentShiftsTable(records) {
@@ -807,16 +863,18 @@ class DashboardManager {
         : "Click Edit to modify or upsert any day"
     );
 
-    if (records.length === 0) {
-      const emptyMsg = isFiltered
-        ? "No shifts match the selected date range."
-        : "No shifts logged yet.";
-      tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500">${emptyMsg}</td></tr>`;
-      return;
-    }
+    const emptyMsg = isFiltered
+      ? "No shifts match the selected date range."
+      : "No shifts logged yet.";
 
     // Show all matching shifts when date filter is active; otherwise top 8
     const recent = isFiltered ? records : records.slice(0, 8);
+    this.renderShiftMobileCards("recentShiftsMobileCards", recent, emptyMsg, false);
+
+    if (records.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500">${emptyMsg}</td></tr>`;
+      return;
+    }
 
     tbody.innerHTML = recent.map(r => {
       const calc = window.taxEngine.calculate(r.totalHours, r.hourlyRate);
@@ -862,93 +920,95 @@ class DashboardManager {
     if (!modal || !content) return;
 
     content.innerHTML = `
-      <div id="printablePaystub" class="p-6 bg-slate-900 rounded-2xl text-slate-200 border border-slate-800">
+      <div id="printablePaystub" class="p-4 sm:p-6 bg-slate-900 rounded-2xl text-slate-200 border border-slate-800">
         <!-- Header -->
-        <div class="flex justify-between items-start pb-4 border-b border-slate-700 mb-6">
+        <div class="flex flex-col sm:flex-row justify-between items-start gap-3 pb-4 border-b border-slate-700 mb-5 sm:mb-6">
           <div>
-            <h2 class="text-2xl font-black text-white">EARNINGS STATEMENT</h2>
+            <h2 class="text-xl sm:text-2xl font-black text-white">EARNINGS STATEMENT</h2>
             <p class="text-xs text-slate-400">DailyPay Bi-Weekly Pay Period Summary</p>
-            <p class="text-sm font-semibold text-emerald-400 mt-1">Location: Columbus, OH</p>
+            <p class="text-xs sm:text-sm font-semibold text-emerald-400 mt-1">Location: Columbus, OH</p>
           </div>
-          <div class="text-right">
+          <div class="text-left sm:text-right">
             <p class="text-xs text-slate-400">Pay Period</p>
             <p class="text-sm font-bold text-white">${period.label}</p>
-            <p class="text-xs text-slate-500 mt-1">Rate: $12.00 / hr</p>
+            <p class="text-xs text-slate-500 mt-1">Rate: $${(window.taxEngine.config.hourlyRate || 12).toFixed(2)} / hr</p>
           </div>
         </div>
 
         <!-- Summary Grid -->
-        <div class="grid grid-cols-3 gap-4 mb-6">
-          <div class="bg-slate-800/80 p-4 rounded-xl">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-5 sm:mb-6">
+          <div class="bg-slate-800/80 p-3.5 sm:p-4 rounded-xl">
             <span class="text-xs text-slate-400 block mb-1">Total Hours</span>
-            <span class="text-2xl font-bold text-white">${period.totalHours.toFixed(2)}</span>
+            <span class="text-xl sm:text-2xl font-bold text-white font-mono">${period.totalHours.toFixed(2)}</span>
           </div>
-          <div class="bg-slate-800/80 p-4 rounded-xl">
+          <div class="bg-slate-800/80 p-3.5 sm:p-4 rounded-xl">
             <span class="text-xs text-slate-400 block mb-1">Total Gross Earnings</span>
-            <span class="text-2xl font-bold text-slate-200">${window.taxEngine.formatCurrency(period.grossPay)}</span>
+            <span class="text-xl sm:text-2xl font-bold text-slate-200 font-mono">${window.taxEngine.formatCurrency(period.grossPay)}</span>
           </div>
-          <div class="bg-emerald-950/40 border border-emerald-500/30 p-4 rounded-xl">
+          <div class="bg-emerald-950/40 border border-emerald-500/30 p-3.5 sm:p-4 rounded-xl">
             <span class="text-xs text-emerald-400 block mb-1">Net Paycheck (Take-Home)</span>
-            <span class="text-2xl font-black text-emerald-400">${window.taxEngine.formatCurrency(period.netPay)}</span>
+            <span class="text-xl sm:text-2xl font-black text-emerald-400 font-mono">${window.taxEngine.formatCurrency(period.netPay)}</span>
           </div>
         </div>
 
         <!-- Tax Deductions Itemization -->
-        <div class="mb-6">
-          <h4 class="text-sm font-bold text-slate-300 uppercase tracking-wider mb-3">Itemized Tax Deductions (Columbus, OH)</h4>
-          <table class="w-full text-sm">
-            <thead>
-              <tr class="border-b border-slate-700 text-xs text-slate-400 text-left">
-                <th class="py-2">Deduction Description</th>
-                <th class="py-2">Jurisdiction</th>
-                <th class="py-2">Rate %</th>
-                <th class="py-2 text-right">Amount Deducted</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-800">
-              <tr>
-                <td class="py-2 font-medium">Columbus Municipal Income Tax</td>
-                <td class="py-2 text-slate-400">Columbus, OH</td>
-                <td class="py-2 text-slate-400">2.50%</td>
-                <td class="py-2 text-right font-mono text-rose-300">-${window.taxEngine.formatCurrency(period.taxes.columbusCity)}</td>
-              </tr>
-              <tr>
-                <td class="py-2 font-medium">Social Security (OASDI)</td>
-                <td class="py-2 text-slate-400">Federal (FICA)</td>
-                <td class="py-2 text-slate-400">6.20%</td>
-                <td class="py-2 text-right font-mono text-rose-300">-${window.taxEngine.formatCurrency(period.grossPay * 0.062)}</td>
-              </tr>
-              <tr>
-                <td class="py-2 font-medium">Medicare Hospital Insurance</td>
-                <td class="py-2 text-slate-400">Federal (FICA)</td>
-                <td class="py-2 text-slate-400">1.45%</td>
-                <td class="py-2 text-right font-mono text-rose-300">-${window.taxEngine.formatCurrency(period.grossPay * 0.0145)}</td>
-              </tr>
-              <tr>
-                <td class="py-2 font-medium">Ohio State Income Tax (est.)</td>
-                <td class="py-2 text-slate-400">Ohio (SIT)</td>
-                <td class="py-2 text-slate-400">1.10%</td>
-                <td class="py-2 text-right font-mono text-rose-300">-${window.taxEngine.formatCurrency(period.taxes.ohioState)}</td>
-              </tr>
-              <tr>
-                <td class="py-2 font-medium">Federal Income Tax Withholding (est.)</td>
-                <td class="py-2 text-slate-400">Federal (FIT)</td>
-                <td class="py-2 text-slate-400">4.25%</td>
-                <td class="py-2 text-right font-mono text-rose-300">-${window.taxEngine.formatCurrency(period.taxes.federal)}</td>
-              </tr>
-              <tr class="font-bold border-t border-slate-600">
-                <td class="py-2.5" colspan="3">Total Deductions</td>
-                <td class="py-2.5 text-right font-mono text-rose-400">-${window.taxEngine.formatCurrency(period.taxAmount)}</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="mb-5 sm:mb-6">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-300 uppercase tracking-wider mb-3">Itemized Tax Deductions (Columbus, OH)</h4>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm min-w-[420px]">
+              <thead>
+                <tr class="border-b border-slate-700 text-xs text-slate-400 text-left">
+                  <th class="py-2 pr-2">Deduction Description</th>
+                  <th class="py-2 pr-2">Jurisdiction</th>
+                  <th class="py-2 pr-2">Rate %</th>
+                  <th class="py-2 text-right">Amount Deducted</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800">
+                <tr>
+                  <td class="py-2 pr-2 font-medium">Columbus Municipal Income Tax</td>
+                  <td class="py-2 pr-2 text-slate-400">Columbus, OH</td>
+                  <td class="py-2 pr-2 text-slate-400">2.50%</td>
+                  <td class="py-2 text-right font-mono text-rose-300">-${window.taxEngine.formatCurrency(period.taxes.columbusCity)}</td>
+                </tr>
+                <tr>
+                  <td class="py-2 pr-2 font-medium">Social Security (OASDI)</td>
+                  <td class="py-2 pr-2 text-slate-400">Federal (FICA)</td>
+                  <td class="py-2 pr-2 text-slate-400">6.20%</td>
+                  <td class="py-2 text-right font-mono text-rose-300">-${window.taxEngine.formatCurrency(period.grossPay * 0.062)}</td>
+                </tr>
+                <tr>
+                  <td class="py-2 pr-2 font-medium">Medicare Hospital Insurance</td>
+                  <td class="py-2 pr-2 text-slate-400">Federal (FICA)</td>
+                  <td class="py-2 pr-2 text-slate-400">1.45%</td>
+                  <td class="py-2 text-right font-mono text-rose-300">-${window.taxEngine.formatCurrency(period.grossPay * 0.0145)}</td>
+                </tr>
+                <tr>
+                  <td class="py-2 pr-2 font-medium">Ohio State Income Tax (est.)</td>
+                  <td class="py-2 pr-2 text-slate-400">Ohio (SIT)</td>
+                  <td class="py-2 pr-2 text-slate-400">1.10%</td>
+                  <td class="py-2 text-right font-mono text-rose-300">-${window.taxEngine.formatCurrency(period.taxes.ohioState)}</td>
+                </tr>
+                <tr>
+                  <td class="py-2 pr-2 font-medium">Federal Income Tax Withholding (est.)</td>
+                  <td class="py-2 pr-2 text-slate-400">Federal (FIT)</td>
+                  <td class="py-2 pr-2 text-slate-400">4.25%</td>
+                  <td class="py-2 text-right font-mono text-rose-300">-${window.taxEngine.formatCurrency(period.taxes.federal)}</td>
+                </tr>
+                <tr class="font-bold border-t border-slate-600">
+                  <td class="py-2.5" colspan="3">Total Deductions</td>
+                  <td class="py-2.5 text-right font-mono text-rose-400">-${window.taxEngine.formatCurrency(period.taxAmount)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <!-- Shift details for this period -->
-        <div class="mb-6">
-          <h4 class="text-sm font-bold text-slate-300 uppercase tracking-wider mb-2">Shifts in this 2-Week Period (${period.records.length})</h4>
-          <div class="max-h-48 overflow-y-auto rounded-lg border border-slate-800">
-            <table class="w-full text-xs">
+        <div class="mb-5 sm:mb-6">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-300 uppercase tracking-wider mb-2">Shifts in this 2-Week Period (${period.records.length})</h4>
+          <div class="max-h-48 overflow-auto rounded-lg border border-slate-800">
+            <table class="w-full text-xs min-w-[360px]">
               <thead class="bg-slate-800 text-slate-400 text-left sticky top-0">
                 <tr>
                   <th class="p-2">Date</th>
@@ -958,7 +1018,7 @@ class DashboardManager {
                   <th class="p-2 text-right">Net</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-800">
+              <tbody class="divide-y divide-slate-800 font-mono">
                 ${period.records.map(r => `
                   <tr>
                     <td class="p-2">${r.date}</td>
