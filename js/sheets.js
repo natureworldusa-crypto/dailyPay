@@ -405,11 +405,22 @@ class GoogleSheetsClient {
       }
 
       const prevRecords = window.dataStore.records;
-      const prevKeys = prevRecords.map(r => `${r.date}_${r.totalHours}_${r.hourlyRate}_${r.notes || ""}`).join("|");
-      const newKeys = records.map(r => `${r.date}_${r.totalHours}_${r.hourlyRate}_${r.notes || ""}`).join("|");
-      const hasChanged = prevKeys !== newKeys || prevRecords.length !== records.length;
+      const recordKey = r => [
+        r.date || "",
+        r.startTime || "",
+        r.endTime || "",
+        Number(r.breakMinutes) || 0,
+        (Number(r.totalHours) || 0).toFixed(4),
+        (Number(r.hourlyRate) || 12).toFixed(4),
+        r.notes || ""
+      ].join("_");
+      const prevKeys = [...prevRecords].map(recordKey).sort().join("|");
+      const newKeys = [...records].map(recordKey).sort().join("|");
+      const hasChanged = prevRecords.length !== records.length || prevKeys !== newKeys;
 
-      window.dataStore.setAllRecords(records);
+      if (hasChanged || !silent) {
+        window.dataStore.setAllRecords(records);
+      }
       this.lastSyncTime = new Date();
       this.updateStatusBadge("synced");
 
